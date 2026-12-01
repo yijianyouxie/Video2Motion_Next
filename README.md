@@ -16,14 +16,20 @@
 - Blender 2.90.1 + `smpl_blender_addon`（「预览模型=默认」时用）
 - Autodesk 3ds Max 2016（BIP 导出、「预览模型=男/女」时用）
 
-三步：
-
 ```bat
-REM 1) 解压整个安装包（含 video2motion/，约 22GB）到任意目录
+REM 1) 取代码
+git clone https://github.com/yijianyouxie/Video2Motion_Next.git
+
 REM 2) 建环境：装 flask / numpy / av / torch 到项目内的 .venv
 setup.bat
 
-REM 3) 启动（首次会自动补建 .venv）
+REM 3) 下载可公开获取的模型权重（约 9.4GB，自动校验 sha256）
+setup.bat --download
+
+REM 4) 按提示手动补 3 类受许可限制的文件（见下表），然后复核
+setup.bat --check
+
+REM 5) 启动
 Start.bat
 ```
 
@@ -31,12 +37,39 @@ Start.bat
 
 > 只想先确认环境是否齐全：`setup.bat --check`（不安装任何东西，只打印自检结果）。
 
+### 运行文件从哪来
+
+`video2motion/` 里有 10.5GB 的两套推理 runtime 和约 12GB 模型权重，git 仓库只放代码（69MB）。
+其余按下表准备：
+
+| 内容 | 体积 | 怎么得到 |
+|---|---|---|
+| 代码（本仓库） | 69 MB | `git clone` |
+| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | **随发布包提供**。它们由一组固定版本的 wheel 构建（torch 2.7.1+cu128 / 2.8.0+cu128 等），解压到项目根目录即可 |
+| 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat --download` 自动下载并校验 |
+| SAM 3D Body（`model.ckpt`、`model_config.yaml`、`assets/mhr_model.pt`） | ~2.8 GB | 在 [sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) 接受条款后下载 |
+| SMPL-X Neutral、MANO Right | ~110 MB | 在 [SMPL-X](https://smpl-x.is.tue.mpg.de/) / [MANO](https://mano.is.tue.mpg.de/) 注册后下载 |
+
+手动文件的落位（路径与文件名不要改）：
+
+```
+video2motion/models/flowhmr/sam/model.ckpt
+video2motion/models/flowhmr/sam/model_config.yaml
+video2motion/models/flowhmr/sam/assets/mhr_model.pt
+video2motion/models/body_models/smplx/SMPLX_NEUTRAL.npz
+video2motion/models/body_models/mano/MANO_RIGHT.pkl
+```
+
+每个权重旁边会生成 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
+如果是手工拷进来的，要保留文件时间戳（`robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
+
 ### 其他命令
 
 | 命令 | 作用 |
 |---|---|
 | `setup.bat` | 建 `.venv` + 装依赖 + 自检 + 生成 `config.py` |
 | `setup.bat --venv-only` | 只建 `.venv` 并装依赖（`Start.bat` 首次启动自动用） |
+| `setup.bat --download` | 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256 校验） |
 | `setup.bat --check` | 只自检：依赖、两套推理 runtime、关键模型 |
 | `setup.bat --clean` | 删除运行产物（`tasks/`、`logs/`、临时参数文件） |
 | `.venv\Scripts\python.exe app.py 8001` | 指定端口启动 |
@@ -45,7 +78,7 @@ Start.bat
 
 | 目录 / 文件 | 说明 |
 |---|---|
-| `video2motion/` | ExMR 推理链：两套独立 Python runtime（3.10 / 3.12）+ 模型权重，约 22GB。**随安装包提供，不进 git** |
+| `video2motion/` | ExMR 推理链：两套独立 Python runtime（3.10 / 3.12）+ 模型权重，约 22GB。runtime 随发布包提供、权重可自动下载，详见上一节 |
 | `.venv/` | 网页服务用的 Python 环境（flask / numpy / av / torch），`setup.bat` 自动创建 |
 | `config.py` | 本机路径：Blender 与 3ds Max 的可执行文件。首次运行自动从模板生成 |
 
