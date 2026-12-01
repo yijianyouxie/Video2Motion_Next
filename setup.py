@@ -1,25 +1,29 @@
 r"""一键搭建 Video2Motion 的运行环境。
 
-安装包内已经包含 ExMR 推理链（video2motion/：两套 Python runtime + 模型权重），
-本脚本只负责服务端环境与自检：
+ExMR 推理链位于 video2motion/（两套 Python runtime + 模型权重）。
+本脚本负责服务端环境、模型下载与自检：
 
   1. 建 .venv 并安装 requirements.txt（flask / numpy / av / torch）
-  2. 校验 video2motion/ 的 runtime 与模型是否齐全
-  3. 没有 config.py 时从 config.example.py 生成
+  2. --download：按固定 URL + sha256 下载可公开获取的权重
+  3. 校验 video2motion/ 的 runtime 与模型是否齐全
+  4. 没有 config.py 时从 config.example.py 生成
 
 用法：
   python setup.py              # 完整搭建
   python setup.py --venv-only  # 只建 .venv 并装依赖（Start.bat 首次启动自动用）
+  python setup.py --download   # 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256）
   python setup.py --check      # 只自检，不安装任何东西
   python setup.py --clean      # 删除运行产物（tasks/logs/临时参数文件）
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -47,6 +51,40 @@ CLEAN_TARGETS = [
     'bvh_to_bip_params.txt', 'bvh_to_bip_result.txt',
     'max_export_params.txt', 'max_export_result.txt', 'max_export_log.txt',
     'video2motion/projects', 'video2motion/cache/uploads',
+]
+
+
+# ── 可自动下载的模型权重（rel 相对 video2motion/models）──────────────
+HUB = 'https://huggingface.co'
+EXMR_REV = '8debd2e34262fcc63384f7e04d39ca784b0aec21'
+SAPIENS_REV = 'f5fed8b97b99698d5eea1d14ff0855d0b4c3f000'
+WEIGHTS = [
+    dict(rel='exmr/config.json',
+         url=f'{HUB}/twehrbein/ExMR/resolve/{EXMR_REV}/config.json',
+         sha256='b29ad86d7916a7f54154c1a20fb07d3bc9d794da4d671c88ba0cf75a5cec8c43', min_mb=0),
+    dict(rel='exmr/exmr.safetensors',
+         url=f'{HUB}/twehrbein/ExMR/resolve/{EXMR_REV}/exmr.safetensors',
+         sha256='8d3947310c30444ec59dae4662574d7a32bf83af30320eeac87146529ff2fda5', min_mb=225),
+    dict(rel='exmr/sapiens2_1b_pose.safetensors',
+         url=f'{HUB}/facebook/sapiens2-pose-1b/resolve/{SAPIENS_REV}/sapiens2_1b_pose.safetensors',
+         sha256='2dab7014a17e99e460c18817325a71dd7a81ce48d87027f01c2ee7d7b3af969f', min_mb=5797),
+    dict(rel='handflow/hamer.ckpt',
+         url=f'{HUB}/spaces/geopavlakos/HaMeR/resolve/main/_DATA/hamer_ckpts/checkpoints/hamer.ckpt',
+         sha256='e5cc06f294d88a92de24e603480aab04de532b49f0e08200804ee7d90e16f53', min_mb=2564),
+    dict(rel='handflow/mano_mean_params.npz',
+         url=f'{HUB}/spaces/geopavlakos/HaMeR/resolve/main/_DATA/data/mano_mean_params.npz',
+         sha256='efc0ec58e4a5cef78f3abfb4e8f91623b8950be9eff8b8e0dbb0d036ebc63988', min_mb=0),
+    dict(rel='yolo/yolov8x.pt',
+         url='https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8x.pt',
+         sha256='c4d5a3f000d771762f03fc8b57ebd0aae324aeaefdd6e68492a9c4470f2d1e8b', min_mb=130),
+]
+# 需要人工获取（许可协议 / 登录），脚本只打印指引
+MANUAL = [
+    ('flowhmr/sam/model.ckpt', '2.1 GB', 'https://huggingface.co/facebook/sam-3d-body-dinov3'),
+    ('flowhmr/sam/model_config.yaml', '1.5 KB', 'https://huggingface.co/facebook/sam-3d-body-dinov3'),
+    ('flowhmr/sam/assets/mhr_model.pt', '696 MB', 'https://huggingface.co/facebook/sam-3d-body-dinov3'),
+    ('body_models/smplx/SMPLX_NEUTRAL.npz', '104 MB', 'https://smpl-x.is.tue.mpg.de/'),
+    ('body_models/mano/MANO_RIGHT.pkl', '3.8 MB', 'https://mano.is.tue.mpg.de/'),
 ]
 
 
@@ -78,6 +116,95 @@ def build_venv() -> bool:
             return False
     say('[env] 依赖安装完成')
     return True
+
+
+# ── 下载 ─────────────────────────────────────────────────────────────────
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(8 * 1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def receipt_ok(path: Path) -> bool:
+    receipt = path.with_suffix(path.suffix + '.receipt.json')
+    try:
+        data = json.loads(receipt.read_text(encoding='utf-8'))
+        stat = path.stat()
+        return data.get('stat') == [stat.st_size, stat.st_mtime_ns]
+    except (OSError, ValueError):
+        return False
+
+
+def fetch(url: str, dest: Path, sha256: str, min_mb: int) -> bool:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(dest.suffix + '.part')
+    have = part.stat().st_size if part.exists() else 0
+    request = urllib.request.Request(url, headers={'User-Agent': 'Video2Motion-setup'})
+    if have:
+        request.add_header('Range', f'bytes={have}-')
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            total = int(response.headers.get('Content-Length') or 0) + have
+            mode = 'ab' if have and response.status == 206 else 'wb'
+            if mode == 'wb':
+                have = 0
+            done = have
+            mark = 0
+            with part.open(mode) as out:
+                while True:
+                    chunk = response.read(4 * 1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    done += len(chunk)
+                    if done - mark >= 200 * 1024 * 1024:
+                        mark = done
+                        pct = f' / {total/1048576:.0f} MB' if total else ''
+                        say(f'      {done/1048576:.0f} MB' + pct)
+    except Exception as exc:                     # noqa: BLE001 - 网络错误统一提示
+        say(f'[FAIL] 下载失败 {dest.name}: {exc}')
+        return False
+    if min_mb and part.stat().st_size < min_mb * 1024 * 1024:
+        say(f'[FAIL] {dest.name} 体积异常，可能没下完，重跑会断点续传')
+        return False
+    if sha256:
+        actual = sha256_file(part)
+        if actual != sha256:
+            say(f'[FAIL] {dest.name} 校验失败: {actual[:16]}…（已删除，请重试）')
+            part.unlink(missing_ok=True)
+            return False
+    shutil.move(str(part), str(dest))
+    stat = dest.stat()
+    dest.with_suffix(dest.suffix + '.receipt.json').write_text(
+        json.dumps({'source': url, 'sha256': sha256 or '',
+                    'stat': [stat.st_size, stat.st_mtime_ns],
+                    'manual_import': False}, ensure_ascii=False, indent=2),
+        encoding='utf-8')
+    return True
+
+
+def download_weights() -> bool:
+    models = VIDEO2MOTION / 'models'
+    say('[download] 自动下载可公开获取的权重（约 9.4GB，支持断点续传）')
+    ok = True
+    for item in WEIGHTS:
+        dest = models / item['rel']
+        if receipt_ok(dest):
+            say(f'[ok  ] 已存在: {item["rel"]}')
+            continue
+        say(f'[get ] {item["rel"]}')
+        ok = fetch(item['url'], dest, item['sha256'], item['min_mb']) and ok
+    missing = [rel for rel, _, _ in MANUAL if not (models / rel).exists()]
+    if missing:
+        say('')
+        say('[manual] 以下文件需自行下载后放到对应位置（许可协议限制，脚本不代下）：')
+        for rel, size, page in MANUAL:
+            if rel in missing:
+                say(f'    video2motion/models/{rel:<38} {size:<8} {page}')
+        say('    放好后重新运行 setup.bat --check 复核。')
+    return ok
 
 
 # ── 自检 ─────────────────────────────────────────────────────────────────
@@ -168,11 +295,14 @@ def main() -> int:
     ap.add_argument('--venv-only', action='store_true', help='只建 .venv 并装依赖')
     ap.add_argument('--check', action='store_true', help='只自检')
     ap.add_argument('--clean', action='store_true', help='删除运行产物')
+    ap.add_argument('--download', action='store_true', help='下载可公开获取的模型权重')
     args = ap.parse_args()
 
     say(f'Video2Motion setup  ({BASE})')
     if args.clean:
         return clean()
+    if args.download:
+        return 0 if download_weights() else 1
     if args.check:
         return 0 if check_install() else 1
 
