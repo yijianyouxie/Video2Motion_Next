@@ -1,0 +1,42 @@
+# 本机配置（路径因机器而异）
+config.py
+
+# 本机 Python 环境（setup.bat 自动创建）
+.venv/
+
+# ExMR 推理链与模型权重（约 22GB，随安装包分发，不放进 git）
+/video2motion/
+
+# 运行产物
+tasks/
+logs/
+restart_count.txt
+restart_reason.txt
+
+# 3ds Max 自动化：运行时参数 / 结果
+bvh_to_bip_params.txt
+bvh_to_bip_result.txt
+max_export_params.txt
+max_export_result.txt
+max_export_log.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# 零散日志 / Office 临时锁文件
+*.log
+~$*
+
+# 建模软件备份与半成品（3ds Max / Blender），以及原子写残留
+*.bak
+*.blend1
+*.max.bak
+*.tmp
+
+# Windows 缩略图缓存
+Thumbs.db
+desktop.ini
+
+.idea/
+.vscode/

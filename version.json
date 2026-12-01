@@ -1,0 +1,5 @@
+{
+  "version": "v2.0.0",
+  "date": "2026-12-01",
+  "notes": "ExMR-only 重构：去掉 GVHMR/ComfyUI，内置 video2motion worker 链，一键搭建"
+}
