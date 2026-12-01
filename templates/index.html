@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视频转动作</title>
+<style>
+/* === 主题配色：默认深色（:root 浅色为基准，[data-theme="dark"] 覆盖） === */
+:root {
+    --bg: #f5f5f5;
+    --surface: #fff;
+    --surface-alt: #ececec;
+    --surface-hover: #e2e2e2;
+    --text: #333;
+    --text-strong: #1a1a1a;
+    --text-secondary: #555;
+    --text-muted: #666;
+    --text-faint: #999;
+    --text-label: #444;
+    --icon-muted: #bbb;
+    --border: #dcdcdc;
+    --border-strong: #d0d0d0;
+    --border-disabled: #ccc;
+    --line: #e0e0e0;
+    --line-soft: #eee;
+    --accent: #2563eb;
+    --accent-text: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --accent-soft-2: #f8faff;
+    --on-accent: #fff;
+    --success: #22c55e;
+    --success-soft: #f0fdf4;
+    --danger: #dc2626;
+    --video-warn: #e88;
+    --viewer-bg: #e8ecf1;
+    --overlay-bg: rgba(255, 255, 255, 0.78);
+    --overlay-error-bg: rgba(255, 255, 255, 0.92);
+}
+
+[data-theme="dark"] {
+    --bg: #14161a;
+    --surface: #20242b;
+    --surface-alt: #2b3039;
+    --surface-hover: #363c47;
+    --text: #e6e8eb;
+    --text-strong: #f5f6f7;
+    --text-secondary: #c4c9d0;
+    --text-muted: #a7adb7;
+    --text-faint: #8b93a0;
+    --text-label: #d2d7de;
+    --icon-muted: #6b7280;
+    --border: #3a414c;
+    --border-strong: #4a525f;
+    --border-disabled: #4a525f;
+    --line: #3a414c;
+    --line-soft: #333a44;
+    --accent: #3b82f6;
+    --accent-text: #60a5fa;
+    --accent-hover: #2563eb;
+    --accent-soft: #1e293b;
+    --accent-soft-2: #1b2534;
+    --on-accent: #fff;
+    --success: #4ade80;
+    --success-soft: #14291f;
+    --danger: #f87171;
+    --video-warn: #f0a0a0;
+    --viewer-bg: #1e232b;
+    --overlay-bg: rgba(20, 22, 26, 0.82);
+    --overlay-error-bg: rgba(20, 22, 26, 0.94);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    transition: background-color 0.25s, color 0.25s;
+}
+
+/* === 页面骨架：标题栏 + 上下两层（上 58% / 下 42%） === */
+.container {
+    width: 100%;
+    max-width: 1880px;
+    height: 100vh;
+    margin: 0 auto;
+    padding: 8px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+}
+
+.page-header {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    min-height: 32px;
+}
+.page-header h1 {
+    grid-column: 2;
+    font-size: 20px;
+    color: var(--text-strong);
+    margin: 0;
+    text-align: center;
+}
+.header-tools {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.top-grid {
+    flex: 0 0 58%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+.input-col, .output-col {
+    position: relative;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* === 通用卡片：统一标题栏 + 边框 === */
+.card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.card-title {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-label);
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+}
+.card-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    font-weight: 700;
+}
+.card-sub {
+    font-size: 11px;
+    font-weight: normal;
+    color: var(--text-faint);
+    margin-left: 4px;
+}
+
+/* === 上传卡片 === */
+.input-card { flex: 1 1 auto; position: relative; transition: border-color 0.2s; }
+.input-card.has-file { border-color: var(--accent); }
+
+.upload-zone {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--surface);
+    border: 2px dashed transparent;
+    transition: background 0.2s, border-color 0.2s;
+    cursor: pointer;
+}
+.upload-zone:hover,
+.upload-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-soft-2);
+}
+.upload-zone.has-file {
+    border-color: transparent;
+    background: var(--surface);
+    cursor: default;
+}
+
+.upload-placeholder {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px;
+}
+.upload-icon { font-size: 34px; color: var(--icon-muted); margin-bottom: 8px; }
+.upload-text { font-size: 15px; color: var(--text-muted); margin-bottom: 5px; }
+.upload-hint { font-size: 12px; color: var(--text-faint); max-width: 420px; line-height: 1.5; }
+
+.upload-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.upload-preview {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    background: #000;
+}
+.upload-zone.has-file .upload-preview { display: flex; flex-direction: column; }
+.upload-preview video {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: block;
+    object-fit: contain;
+}
+.file-info {
+    position: relative;
+    z-index: 41;
+    display: none;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--accent-text);
+    background: var(--accent-soft-2);
+    border-top: 1px solid var(--border);
+}
+.upload-zone.has-file .file-info { display: flex; }
+#fileInfoText {
+    flex: 1 1 auto;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.replace-video-btn {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--accent-text);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.replace-video-btn:hover { background: var(--accent-soft); }
+
+/* === 主操作按钮 === */
+.btn-generate {
+    flex: 0 0 auto;
+    display: block;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+}
+.btn-generate:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* === 进度条：覆盖在生成按钮上，与用时文字同一行、垂直居中 === */
+.btn-generate-wrap { position: relative; flex: 0 0 auto; }
+.progress-area {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: 8px;
+    font-size: 12px;
+}
+.progress-area.show { display: flex; }
+.progress-area.error { background: var(--danger); }
+.progress-elapsed { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
+.progress-bar-outer {
+    position: relative;
+    flex: 1;
+    height: 9px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+}
+.progress-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: #0b1220;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.progress-bar-inner {
+    height: 100%;
+    background: rgba(255, 255, 255, 0.45);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    width: 0%;
+}
+#progressPercent { flex: 0 0 auto; min-width: 34px; text-align: right; }
+
+/* === 示例：输入区左下角折叠按钮 + 向右弹出的缩略图面板 === */
+.demo-toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 148px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+    border: 1px solid transparent;
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.demo-toggle:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.demo-popover {
+    position: absolute;
+    left: 10px;
+    bottom: 98px;
+    z-index: 30;
+    width: calc(100% - 20px);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateX(-24px);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.demo-popover.open {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+}
+.demo-popover .card-title { border-radius: 9px 9px 0 0; }
+.demo-close {
+    margin-left: auto;
+    padding: 0 2px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-faint);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+}
+.demo-close:hover { color: var(--danger); }
+.demo-buttons {
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px 10px;
+}
+.demo-card {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px;
+    font-family: inherit;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.demo-card:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft-2); }
+.demo-card.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.demo-card:disabled { opacity: 0.5; cursor: not-allowed; }
+.demo-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 5px;
+    background: linear-gradient(135deg, var(--surface-hover), var(--surface-alt));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.demo-thumb img {
+    display: none;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.demo-thumb.loaded img { display: block; }
+.demo-thumb .demo-placeholder {
+    font-size: 12px;
+    color: var(--text-faint);
+    text-align: center;
+}
+.demo-thumb.loaded .demo-placeholder { display: none; }
+.demo-name {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.demo-card.active .demo-name { color: var(--accent-text); font-weight: 600; }
+
+/* === 3D 展示卡片 === */
+.viewer-card { flex: 1 1 auto; }
+.viewer-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    background: var(--viewer-bg);
+}
+.viewer-stage canvas { width: 100%; height: 100%; display: block; }
+.viewer-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--overlay-bg);
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 12px;
+}
+.viewer-overlay.error { background: var(--overlay-error-bg); color: var(--danger); }
+
+/* 操作提示：预览窗右下角，播放条上方 */
+.viewer-tip {
+    position: absolute;
+    right: 10px;
+    bottom: 56px;
+    z-index: 12;
+    padding: 4px 9px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--overlay-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+}
+
+/* 控制按钮浮层：叠加在 3D 画面上 */
+.viewer-float {
+    position: absolute;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.viewer-views {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+}
+.viewer-play {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--overlay-bg);
+    backdrop-filter: blur(4px);
+}
+.viewer-views button,
+.viewer-play button {
+    padding: 4px 9px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text-strong);
+    background: var(--overlay-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+}
+.viewer-views button:hover,
+.viewer-play button:hover { background: var(--accent-soft); }
+.viewer-play input[type="range"] { flex: 1; min-width: 100px; }
+.viewer-play select {
+    padding: 3px 5px;
+    font-size: 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--overlay-bg);
+    color: var(--text-strong);
+}
+.viewer-views label,
+.viewer-play label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+#viewerFrameLabel {
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 60px;
+    text-align: center;
+}
+.elapsed-badge { font-size: 12px; font-weight: normal; color: var(--text-faint); margin-left: 8px; }
+
+/* === 下载按钮 === */
+.btn-download {
+    flex: 0 0 auto;
+    display: block;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.btn-download:hover:not(:disabled) { background: var(--accent-soft); }
+.btn-download:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    color: var(--text-faint);
+    border-color: var(--border-disabled);
+}
+
+/* === 参数卡片：下半部分，多列 === */
+.params-section { flex: 0 0 42%; min-height: 0; display: flex; }
+.params-card { flex: 1 1 auto; }
+.params-card .tabs {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px 0;
+}
+.tab {
+    flex: 0 0 auto;
+    min-width: 170px;
+    padding: 7px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text-faint);
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.tab:hover:not(.active) { background: var(--surface-hover); }
+.tab.active {
+    color: var(--accent-text);
+    font-weight: 700;
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: inset 0 3px 0 var(--accent);
+}
+.tab:disabled { cursor: not-allowed; opacity: 0.6; }
+.tab-badge { color: var(--success); font-size: 12px; font-weight: 600; margin-left: 2px; }
+
+.panel {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 12px 12px;
+    padding: 8px 12px 12px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.panel.active { display: block; }
+
+.param-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 18px;
+}
+.param-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.panel .group-title {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 8px 0 0;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--border);
+}
+.panel .form-group {
+    position: relative;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.panel .form-group:hover { background: var(--surface); }
+.panel .form-group > label:first-child { font-size: 13px; color: var(--text-label); }
+
+/* 说明文字：默认隐藏，hover 参数项时以气泡显示 */
+.param-hint {
+    display: none;
+    position: absolute;
+    left: 8px;
+    top: 100%;
+    z-index: 50;
+    width: max(280px, 100%);
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    pointer-events: none;
+}
+.panel .form-group:hover .param-hint { display: block; }
+
+.select-input {
+    width: 100%;
+    max-width: 340px;
+    padding: 5px 7px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+}
+.check-line {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: normal !important;
+    margin-top: 4px;
+}
+.check-line input { margin-right: 6px; }
+.check-line.is-disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* === 标题栏右侧：版本徽标 + 主题开关（不再悬浮） === */
+.version-badge {
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-faint);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    white-space: nowrap;
+    cursor: default;
+    transition: border-color 0.2s;
+}
+.version-badge:hover { border-color: var(--border-strong); }
+
+.theme-switch {
+    position: relative;
+    width: 56px;
+    height: 28px;
+    padding: 3px;
+    font-family: inherit;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--surface-alt);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background 0.25s, border-color 0.25s;
+}
+.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ts-hint {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    line-height: 1;
+    color: var(--text-faint);
+    opacity: 0.65;
+    pointer-events: none;
+    transition: opacity 0.25s;
+}
+.ts-hint-sun { left: 8px; }
+.ts-hint-moon { right: 8px; }
+[data-theme="light"] .ts-hint-sun,
+[data-theme="dark"] .ts-hint-moon { opacity: 0; }
+.ts-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 12px;
+    line-height: 1;
+    transition: transform 0.25s ease, background 0.25s;
+}
+[data-theme="dark"] .ts-thumb { transform: translateX(26px); }
+
+/* === 窄屏兜底（目标 1920×1080，此处仅防小屏挤爆） === */
+@media (max-width: 1200px) {
+    .param-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    body { overflow: auto; }
+    .container { height: auto; min-height: 100vh; }
+    .top-grid { grid-template-columns: 1fr; flex: 0 0 auto; }
+    .params-section { flex: 0 0 auto; }
+    .param-grid, .param-grid.cols-2 { grid-template-columns: 1fr; }
+}
+</style>
+<script>
+    // 在页面绘制前应用已保存的主题，避免浅色闪屏
+    try {
+        var t = localStorage.getItem('theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    } catch (e) {}
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/vendor/three/build/three.module.js",
+    "three/addons/": "/static/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div class="container">
+    <div class="page-header">
+        <h1>视频转动作</h1>
+        <div class="header-tools">
+            <div class="version-badge" id="versionBadge" title="管线版本">…</div>
+            <button type="button" class="theme-switch" id="themeSwitch" role="switch"
+                    aria-label="切换浅色 / 深色主题" aria-checked="true"
+                    title="切换浅色 / 深色主题">
+                <span class="ts-hint ts-hint-sun" aria-hidden="true">☀</span>
+                <span class="ts-hint ts-hint-moon" aria-hidden="true">☾</span>
+                <span class="ts-thumb" id="themeThumb" aria-hidden="true">☀</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="top-grid">
+        <!-- ============ 左：视频输入区 ============ -->
+        <div class="input-col">
+            <div class="card input-card" id="inputCard">
+                <div class="card-title"><span class="card-num">1</span>输入视频</div>
+                <div class="upload-zone" id="uploadZone">
+                    <div class="upload-placeholder" id="uploadPlaceholder">
+                        <div class="upload-icon">&#128249;</div>
+                        <div class="upload-text" id="uploadText">点击或拖拽上传视频</div>
+                        <div class="upload-hint" id="uploadHint">推荐 H.264 MP4 / WebM，其他格式处理后端能处理但此页面可能无法预览</div>
+                    </div>
+                    <input type="file" id="videoInput" accept="video/*" />
+                    <div class="upload-preview">
+                        <video id="uploadPreview" controls></video>
+                        <div id="previewUnsupported" style="display:none; color:var(--video-warn); font-size:13px; padding:20px; text-align:center;">
+                            ⚠ 浏览器不支持此视频编码，无法预览，但不影响后端处理，点击【生成动作】按钮可继续<br>
+                            <span id="videoMetaInfo" style="color:var(--text-faint);"></span>
+                        </div>
+                    </div>
+                    <div class="file-info" id="fileInfo">
+                        <button type="button" class="demo-toggle" id="demoToggle" onclick="toggleDemoPanel()">▶ 示例视频</button>
+                        <span id="fileInfoText"></span>
+                        <span id="originalFps" style="color:var(--text-faint); font-size:12px; margin-left:8px;"></span>
+                        <button type="button" class="replace-video-btn" id="replaceVideoBtn" onclick="replaceVideo()">更换视频</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-generate-wrap">
+                <button class="btn-generate" id="btnGenerate" onclick="startGeneration()">② 生成动作</button>
+                <div class="progress-area" id="progressArea">
+                    <span class="progress-elapsed" id="progressElapsed">② 处理中...</span>
+                    <div class="progress-bar-outer">
+                        <div class="progress-bar-inner" id="progressBar"></div>
+                        <span class="progress-message" id="progressMessage">初始化...</span>
+                    </div>
+                    <span id="progressPercent">0%</span>
+                </div>
+            </div>
+
+            <!-- 折叠面板：默认收起，点击左下角「▶ 示例」后向右弹出 -->
+            <div class="demo-popover" id="demoPopover">
+                <div class="card-title">快速预览<span class="card-sub">左侧视频 / 右侧 3D 动作同步播放</span><button type="button" class="demo-close" onclick="toggleDemoPanel(false)" title="收起">✕</button></div>
+                <div class="demo-buttons">
+                    <button class="demo-card" id="demoBtn0" data-demo="0" onclick="selectDemo(0)">
+                        <span class="demo-thumb" id="demoThumb0"><img alt="示例1 首帧"><span class="demo-placeholder">示例 1</span></span>
+                        <span class="demo-name">示例 1</span>
+                    </button>
+                    <button class="demo-card" id="demoBtn1" data-demo="1" onclick="selectDemo(1)">
+                        <span class="demo-thumb" id="demoThumb1"><img alt="示例2 首帧"><span class="demo-placeholder">示例 2</span></span>
+                        <span class="demo-name">示例 2</span>
+                    </button>
+                    <button class="demo-card" id="demoBtn2" data-demo="2" onclick="selectDemo(2)">
+                        <span class="demo-thumb" id="demoThumb2"><img alt="示例3 首帧"><span class="demo-placeholder">示例 3</span></span>
+                        <span class="demo-name">示例 3</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ 右：展示区 ============ -->
+        <div class="output-col">
+            <div class="card viewer-card" id="viewerArea">
+                <div class="card-title">
+                    <span class="card-num">3</span>动作预览（3D）
+                    <span id="viewerElapsed" class="elapsed-badge"></span>
+                </div>
+                <div class="viewer-stage">
+                    <canvas id="viewerCanvas"></canvas>
+                    <div id="viewerLoading" class="viewer-overlay" style="display:none">正在加载 3D 模型...</div>
+                    <div id="viewerError" class="viewer-overlay error" style="display:none"></div>
+                    <div id="viewerIdleHint" class="viewer-overlay">生成动作或选择左下示例后，在此查看 3D 动作</div>
+                    <div class="viewer-tip">拖拽旋转 · 右键平移 · 滚轮缩放 · 底部控制条播放 / 逐帧</div>
+                    <div class="viewer-views viewer-float">
+                        <button data-view="front">正面</button>
+                        <button data-view="back">背面</button>
+                        <button data-view="left">左侧</button>
+                        <button data-view="right">右侧</button>
+                        <button data-view="top">顶视</button>
+                        <button data-view="reset">复位</button>
+                        <label><input type="checkbox" id="viewerFollow"> 角色跟随</label>
+                    </div>
+                    <div class="viewer-play viewer-float" id="viewerPlayBar">
+                        <button id="viewerFirst">⏮</button>
+                        <button id="viewerPrev">|◀</button>
+                        <button id="viewerPlayPause">▶</button>
+                        <button id="viewerNext">▶|</button>
+                        <button id="viewerLast">⏭</button>
+                        <input type="range" id="viewerTimeline" min="0" max="0" value="0">
+                        <span id="viewerFrameLabel">0 / 0</span>
+                        <label><input type="checkbox" id="viewerLoop" checked> 循环</label>
+                        <select id="viewerSpeed">
+                            <option value="0.5">0.5x</option>
+                            <option value="1" selected>1x</option>
+                            <option value="1.5">1.5x</option>
+                            <option value="2">2x</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-download" id="btnBip" disabled onclick="downloadBip()">下载 BIP 动作文件</button>
+        </div>
+    </div>
+
+    <!-- ============ 下：参数设置（多列） ============ -->
+    <div class="params-section">
+        <div class="card params-card">
+            <div class="card-title"><span class="card-num">4</span>参数配置</div>
+            <!-- ============ ExMR 页签 ============ -->
+            <div class="panel active" id="panel-exmr">
+                <div class="param-grid">
+                    <div class="form-group">
+                        <label>相机（Camera）</label>
+                        <div style="margin-top:6px;">
+                            <select class="select-input" id="exmrCamera">
+                                <option value="static" selected>Static Camera</option>
+                                <option value="moving">Moving Camera / SimpleVO</option>
+                            </select>
+                        </div>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">固定机位选 Static Camera；手持/移动镜头选 Moving Camera（会多跑一次相机估计）。</div>
+                    </div>
+
+                    <div class="group-title">动作修正（Motion Correction）</div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrCorrection" checked>
+                            启用动作修正（Enable Correction）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">开启后对脚部接触做 IK 修正，减少滑步；关闭则导出未修正结果。</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrFoot" checked>
+                            脚部贴地（Foot）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">修正脚部接触。直腿素材开启可能压出屈膝，默认关闭。</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrBalance" checked>
+                            重心平衡（Balance Correction）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">把重心拉回脚底支撑面，减少侧视时整体后仰；需开启动作修正，默认关闭。</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrSpine" checked>
+                            拉直脊柱（Straighten Spine）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">把胸椎关节放回“骨盆→脖子”直线，去掉固定脊柱折角；需开启动作修正，默认关闭。</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrHead" checked>
+                            头部姿态回正（Head Posture）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">正面机位看不出颈-头俯仰时按整片偏置把颈、头转回，片内真实点头保留。默认关闭。</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="check-line">
+                            <input type="checkbox" id="exmrFootOrientation" checked>
+                            脚部朝向（Foot Orientation）
+                        </label>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">消除正面机位无法分辨的整段“内八”和“踝内扣”偏置，片内真实动作保留。默认关闭。</div>
+                    </div>
+
+                    <div class="group-title">输出（Output）</div>
+                    <div class="form-group">
+                        <label>预览使用模型（Render Model）</label>
+                        <div style="display:flex; gap:16px; margin-top:6px;">
+                            <label style="display:flex; align-items:center; cursor:pointer; font-weight:normal;">
+                                <input type="radio" name="exmrRenderModel" value="default" style="margin-right:6px;">
+                                默认
+                            </label>
+                            <label style="display:flex; align-items:center; cursor:pointer; font-weight:normal;">
+                                <input type="radio" name="exmrRenderModel" value="yingwei" style="margin-right:6px;">
+                                男
+                            </label>
+                            <label style="display:flex; align-items:center; cursor:pointer; font-weight:normal;">
+                                <input type="radio" name="exmrRenderModel" value="azi" checked style="margin-right:6px;">
+                                女
+                            </label>
+                        </div>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">默认 = 只渲染 Blender 模型视频；男 / 女 = 只渲染对应角色 (3ds Max) 视频</div>
+                    </div>
+                    <div class="form-group">
+                        <label>肘朝向（Elbow Orient）</label>
+                        <div style="display:flex; gap:20px; margin-top:6px;">
+                            <label style="display:flex; align-items:center; cursor:pointer; font-weight:normal;">
+                                <input type="radio" name="exmrElbowOrient" value="0" style="margin-right:6px;">
+                                angle（0）
+                            </label>
+                            <label style="display:flex; align-items:center; cursor:pointer; font-weight:normal;">
+                                <input type="radio" name="exmrElbowOrient" value="1" checked style="margin-right:6px;">
+                                point（1）
+                            </label>
+                        </div>
+                        <div class="param-hint" style="font-size:12px; color:var(--text-faint); margin-top:4px;">肘朝向模式，默认 point(1)。如发现胳膊旋转角度不对，可更换为 angle(0) 调试。</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// === 示例配置 ===
+// source: static/demo/ 下的视频；glb: 对应动作文件，留空表示待补充
+// 注：last_year_summer_30.glb 实际来自"情人节展示222"任务，暂作占位
+const DEMOS = [
+    { name: 'last_year_summer_30', source: '/static/demo/last_year_summer_30.mp4', glb: '/static/demo/last_year_summer_30.glb', bip: '/static/demo/last_year_summer_30.bip', fps: 30, frameCount: 229, model: 'default' },
+    { name: 'man_dance_30', source: '/static/demo/man_dance_30.mp4', glb: '/static/demo/man_dance_30.glb', bip: '/static/demo/man_dance_30.bip', fps: 30, frameCount: 498, model: 'default' },
+    { name: 'women_dance_30', source: '/static/demo/women_dance_30.mp4', glb: '/static/demo/women_dance_30.glb', bip: '/static/demo/women_dance_30.bip', fps: 30, frameCount: 658, model: 'default' },
+];
+let activeDemo = -1;
+let demoName = null;   // 当前示例文件名（null = 用户上传的视频）
+
+function toggleDemoPanel(force) {
+    const pop = document.getElementById('demoPopover');
+    const btn = document.getElementById('demoToggle');
+    if (!pop || !btn) return;
+    const open = typeof force === 'boolean' ? force : !pop.classList.contains('open');
+    pop.classList.toggle('open', open);
+    btn.textContent = open ? '▼ 示例视频' : '▶ 示例视频';
+}
+
+// 展开状态下点击面板和切换按钮以外的区域，自动收起
+document.addEventListener('click', (e) => {
+    const pop = document.getElementById('demoPopover');
+    const btn = document.getElementById('demoToggle');
+    if (!pop || !pop.classList.contains('open')) return;
+    if (pop.contains(e.target) || btn.contains(e.target)) return;
+    toggleDemoPanel(false);
+});
+
+let selectedFile = null;
+let generationStartTime = null;
+let elapsedTimer = null;
+let pollingTimer = null;
+let currentTaskId = null;
+let currentRenderModel = 'azi';  // 'default' → Blender; 'yingwei'/'azi' → Max
+let cacheBust = Date.now();
+
+// === Upload state ===
+// 上传目标固定为 RGBMocap 的上传暂存目录
+let uploadedName = null;      // 已上传到上传目录的文件名
+let uploadPromise = null;     // 进行中的上传/注册请求
+let uploadedFileKey = null;   // 已上传对应的本地文件标识（换文件就作废）
+
+// === Upload Handling ===
+const uploadZone = document.getElementById('uploadZone');
+const videoInput = document.getElementById('videoInput');
+const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+const uploadPreview = document.getElementById('uploadPreview');
+const btnGenerate = document.getElementById('btnGenerate');
+const btnBip = document.getElementById('btnBip');
+
+function fileKey(file) {
+    return file ? `${file.name}|${file.size}|${file.lastModified}` : null;
+}
+
+// 「预览使用模型」当前选值
+function getRenderModel() {
+    const el = document.querySelector('input[name="exmrRenderModel"]:checked');
+    return el ? el.value : 'default';
+}
+
+// 当前文件还没上传时补传一次；已上传则直接复用
+function ensureUploaded() {
+    if (!selectedFile) return null;
+    if (uploadedFileKey !== fileKey(selectedFile)) {
+        // 文件已更换，之前的上传作废
+        uploadedFileKey = fileKey(selectedFile);
+        uploadedName = null;
+        uploadPromise = null;
+    }
+    if (uploadedName) return Promise.resolve(uploadedName);
+    if (uploadPromise) return uploadPromise;
+    // 示例视频：服务器端注册，不经过浏览器下载再上传
+    if (demoName) return registerDemo(demoName).then(d => d ? d.filename : null);
+    return uploadFileTo();
+}
+
+function uploadFileTo() {
+    const file = selectedFile;
+    if (!file) return Promise.resolve(null);
+    const key = fileKey(file);
+    uploadedFileKey = key;
+    const form = new FormData();
+    form.append('video', file);
+    form.append('file_key', key);
+    form.append('orig_name', file.name);   // 用原视频名做前缀，工程目录可读
+    const promise = fetch('/api/video-info', { method: 'POST', body: form })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) throw new Error(data.error);
+            if (uploadedFileKey !== key) return null;   // 上传期间换了文件
+            uploadedName = data.filename;
+            document.getElementById('originalFps').textContent = `(${data.fps} fps)`;
+            if (data.duration_str) {
+                document.getElementById('videoMetaInfo').textContent = `时长: ${data.duration_str}`;
+            }
+            return data.filename;
+        })
+        .catch(err => {
+            document.getElementById('fileInfoText').textContent =`上传失败: ${err.message}`;
+            return null;
+        })
+        .finally(() => { uploadPromise = null; });
+    uploadPromise = promise;
+    return promise;
+}
+
+// 示例视频注册：只把文件名发给后端，文件在服务器端从 static/demo/ 复制到上传目录
+function registerDemo(name) {
+    const key = fileKey(selectedFile);
+    const form = new FormData();
+    form.append('name', name);
+    const promise = fetch('/api/demo-use', { method: 'POST', body: form })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) throw new Error(data.error);
+            if (uploadedFileKey !== key) return null;
+            uploadedName = data.filename;
+            document.getElementById('originalFps').textContent = `(${data.fps} fps)`;
+            if (data.duration_str) {
+                document.getElementById('videoMetaInfo').textContent = `时长: ${data.duration_str}`;
+            }
+            return data;
+        })
+        .catch(err => {
+            document.getElementById('fileInfoText').textContent =`示例注册失败: ${err.message}`;
+            return null;
+        })
+        .finally(() => { uploadPromise = null; });
+    uploadPromise = promise;
+    return promise;
+}
+
+// === 示例首帧缩略图 ===
+function initDemoThumbnails() {
+    DEMOS.forEach((demo, i) => {
+        const thumb = document.getElementById('demoThumb' + i);
+        if (!thumb) return;
+        const v = document.createElement('video');
+        v.preload = 'metadata';
+        v.muted = true;
+        v.playsInline = true;
+        let drawn = false;
+        const draw = () => {
+            if (drawn || v.readyState < 2) return;
+            drawn = true;
+            try {
+                const canvas = document.createElement('canvas');
+                // 按视频原始宽高比截取，避免首帧就被拉伸
+                const vw = v.videoWidth || 16;
+                const vh = v.videoHeight || 9;
+                const w = 240;
+                const h = Math.max(1, Math.round(w * vh / vw));
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(v, 0, 0, w, h);
+                thumb.querySelector('img').src = canvas.toDataURL('image/jpeg', 0.7);
+                thumb.classList.add('loaded');
+            } catch (e) { /* 保留占位样式 */ }
+        };
+        v.addEventListener('loadeddata', () => {
+            try { v.currentTime = 0.05; } catch (e) {}
+            draw();
+        });
+        v.addEventListener('seeked', draw);
+        v.addEventListener('error', () => { /* 文件未就绪时保留占位样式 */ });
+        v.src = demo.source;
+        v.load();
+    });
+}
+window.addEventListener('DOMContentLoaded', initDemoThumbnails);
+// 页面加载后默认展示第一个示例（不自动播放）
+window.addEventListener('DOMContentLoaded', () => selectDemo(0, false));
+
+function clearDemoSelection() {
+    activeDemo = -1;
+    demoName = null;
+    btnBip.disabled = true;
+    document.querySelectorAll('.demo-card').forEach(b => b.classList.remove('active'));
+    document.getElementById('viewerPlayBar').style.display = '';
+}
+
+// === 视频 ↔ 3D 同步 ===
+// 视频时间轴是唯一真相源：视频播放/暂停/拖动 → 3D 逐帧跟随；
+// 3D 的播放/暂停/时间轴控件 → 直接控制视频。这样不会互相触发。
+let syncRaf = null;
+
+function frameFromVideo() {
+    const s = window.__viewer.state;
+    const ratio = Math.max(0, Math.min(1, uploadPreview.currentTime / uploadPreview.duration));
+    return Math.round(ratio * Math.max(0, (s.frameCount || 1) - 1));
+}
+
+function syncLoop() {
+    if (window.__viewer && window.__viewer.state.ready &&
+        uploadPreview.duration && isFinite(uploadPreview.duration) && uploadPreview.duration > 0) {
+        const frame = frameFromVideo();
+        if (window.__viewer.state.frame !== frame) window.__viewer.seekFrame(frame);
+    }
+    syncRaf = requestAnimationFrame(syncLoop);
+}
+requestAnimationFrame(syncLoop);
+
+async function selectDemo(index, autoplay) {
+    const demo = DEMOS[index];
+    if (!demo) return;
+    activeDemo = index;
+    document.querySelectorAll('.demo-card').forEach(b =>
+        b.classList.toggle('active', +b.dataset.demo === index));
+    document.getElementById('fileInfoText').textContent ='正在注册示例素材...';
+    try {
+        // 只把文件名发给后端，由服务器复制视频到上传目录（浏览器不下载整段再上传）
+        const demoFile = demo.source.split('/').pop();
+        demoName = demoFile;
+        selectedFile = { name: demoFile, size: 0, lastModified: 0 };
+        uploadedFileKey = fileKey(selectedFile);
+        uploadedName = null;
+        uploadPromise = null;
+
+        const data = await registerDemo(demoFile);
+        if (activeDemo !== index) return;   // 期间用户切换了示例
+        if (!data) throw new Error('示例注册失败');
+        selectedFile.size = data.size;
+        uploadedFileKey = fileKey(selectedFile);   // 同步标识，避免切页签时误判为换文件
+
+        // 左侧直接流式播放示例视频，不再用 blob URL 整段下载
+        if (uploadPreview.src && uploadPreview.src.startsWith('blob:')) {
+            URL.revokeObjectURL(uploadPreview.src);
+        }
+        uploadPreview.src = demo.source;
+        uploadZone.classList.add('has-file');
+        document.getElementById('inputCard').classList.add('has-file');
+        uploadPlaceholder.style.display = 'none';
+        document.getElementById('previewUnsupported').style.display = 'none';
+        btnGenerate.disabled = false;
+        document.getElementById('fileInfoText').textContent =`示例素材: ${demo.name} · ${(data.size / 1024 / 1024).toFixed(1)} MB`;
+        btnBip.disabled = !demo.bip;
+
+        const viewerError = document.getElementById('viewerError');
+        if (demo.glb && window.__viewer) {
+            viewerError.style.display = 'none';
+            await window.__viewer.load(demo.glb,
+                { fps: demo.fps, frameCount: demo.frameCount, model: demo.model });
+        } else {
+            // 动作文件待补充：右侧给出提示
+            if (window.__viewer) window.__viewer.reset();
+            viewerError.style.display = '';
+            viewerError.textContent = '该示例的动作预览文件待补充';
+        }
+        if (activeDemo !== index) return;
+        toggleDemoPanel(false);
+        uploadPreview.currentTime = 0;
+        if (autoplay !== false) uploadPreview.play().catch(() => {});
+    } catch (e) {
+        if (activeDemo !== index) return;
+        activeDemo = -1;
+        demoName = null;
+        document.querySelectorAll('.demo-card').forEach(b => b.classList.remove('active'));
+        document.getElementById('fileInfoText').textContent =`示例素材未就绪：请把文件放到 static/demo/（${demo.source}）`;
+    }
+}
+
+uploadPreview.addEventListener('play', () => {
+    document.getElementById('viewerPlayPause').textContent = '⏸';
+});
+uploadPreview.addEventListener('pause', () => {
+    document.getElementById('viewerPlayPause').textContent = '▶';
+});
+uploadPreview.addEventListener('ended', () => {
+    document.getElementById('viewerPlayPause').textContent = '▶';
+});
+
+// 更换视频：带用户走到文件选择框（清空 value 以便重复选同一文件也能触发 change）
+function replaceVideo() {
+    videoInput.value = '';
+    videoInput.click();
+}
+
+videoInput.addEventListener('change', () => {
+    clearDemoSelection();
+    handleFileSelect();
+});
+
+uploadZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+});
+
+uploadZone.addEventListener('dragleave', () => {
+    uploadZone.classList.remove('drag-over');
+});
+
+uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length > 0) {
+        clearDemoSelection();
+        videoInput.files = e.dataTransfer.files;
+        handleFileSelect();
+    }
+});
+
+function handleFileSelect(forcedFile) {
+    const file = forcedFile || videoInput.files[0];
+    if (!file) return;
+
+    selectedFile = file;
+    demoName = null;
+    uploadedFileKey = fileKey(file);
+    uploadedName = null;
+    uploadPromise = null;
+
+    if (uploadPreview.src && uploadPreview.src.startsWith('blob:')) {
+        URL.revokeObjectURL(uploadPreview.src);
+    }
+    const url = URL.createObjectURL(file);
+
+    uploadPreview.src = url;
+    uploadZone.classList.add('has-file');
+    document.getElementById('inputCard').classList.add('has-file');
+    uploadPlaceholder.style.display = 'none';
+
+    // Detect codec support: wait for metadata, check if video has valid dimensions
+    document.getElementById('previewUnsupported').style.display = 'none';
+    uploadPreview.onloadedmetadata = function() {
+        if (uploadPreview.videoWidth === 0 || uploadPreview.videoHeight === 0) {
+            uploadPreview.style.display = 'none';
+            document.getElementById('previewUnsupported').style.display = 'block';
+        }
+    };
+    uploadPreview.onerror = function() {
+        uploadPreview.style.display = 'none';
+        document.getElementById('previewUnsupported').style.display = 'block';
+    };
+
+    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+    document.getElementById('fileInfoText').textContent =`文件大小: ${sizeMB} MB`;
+
+    btnGenerate.disabled = false;
+    ensureUploaded();
+}
+
+function formatElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(total / 60)}分${total % 60}秒`;
+}
+
+function startElapsedTimer() {
+    stopElapsedTimer();
+    const tick = () => {
+        document.getElementById('progressElapsed').textContent =
+            `② 处理中... 用时：${formatElapsed(Date.now() - generationStartTime)}`;
+    };
+    tick();
+    elapsedTimer = setInterval(tick, 1000);
+}
+
+function stopElapsedTimer() {
+    if (elapsedTimer) {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
+    }
+}
+
+// === Generation Logic ===
+function setUILocked(locked) {
+    uploadZone.style.pointerEvents = locked ? 'none' : '';
+    uploadZone.style.opacity = locked ? '0.6' : '1';
+    btnGenerate.disabled = locked;
+    document.querySelectorAll('.tab').forEach(t => { t.disabled = locked; });
+    document.querySelectorAll('.demo-card').forEach(b => { b.disabled = locked; });
+}
+
+function showProgress(visible) {
+    const area = document.getElementById('progressArea');
+    area.classList.toggle('show', visible);
+    if (visible) area.classList.remove('error');
+}
+
+function updateProgress(progress, message) {
+    document.getElementById('progressBar').style.width = progress + '%';
+    document.getElementById('progressPercent').textContent = progress + '%';
+    document.getElementById('progressMessage').textContent = message;
+}
+
+function showError(message) {
+    stopElapsedTimer();
+    const area = document.getElementById('progressArea');
+    area.classList.add('show', 'error');
+    document.getElementById('progressElapsed').textContent = message;
+    document.getElementById('progressPercent').textContent = '失败';
+    setUILocked(false);
+}
+
+function checkedValue(name, fallback) {
+    const el = document.querySelector(`input[name="${name}"]:checked`);
+    return el ? el.value : fallback;
+}
+
+function boolField(id) {
+    const el = document.getElementById(id);
+    return el && el.checked ? 'true' : 'false';
+}
+
+// ExMR 动作修正：总开关未勾选时，子选项全部取消勾选且不可操作；
+// 重新勾选总开关时恢复用户之前的勾选状态。
+// === exmr-correction-gate:start ===
+(function () {
+    const master = document.getElementById('exmrCorrection');
+    const children = ['exmrFoot', 'exmrBalance', 'exmrSpine', 'exmrHead', 'exmrFootOrientation']
+        .map(id => document.getElementById(id)).filter(Boolean);
+    if (!master || !children.length) return;
+
+    let remembered = children.map(el => el.checked);
+
+    function applyCorrectionGate() {
+        const enabled = master.checked;
+        children.forEach((el, i) => {
+            if (enabled) {
+                el.disabled = false;
+                el.checked = remembered[i];
+            } else {
+                if (!el.disabled) remembered[i] = el.checked;
+                el.checked = false;
+                el.disabled = true;
+            }
+            const line = el.closest('.check-line');
+            if (line) line.classList.toggle('is-disabled', !enabled);
+        });
+    }
+
+    master.addEventListener('change', applyCorrectionGate);
+    applyCorrectionGate();
+})();
+// === exmr-correction-gate:end ===
+
+async function startGeneration() {
+    if (!selectedFile) {
+        alert('请先选择视频文件');
+        return;
+    }
+
+    clearDemoSelection();
+    setUILocked(true);
+    generationStartTime = Date.now();
+    startElapsedTimer();
+    document.getElementById('viewerElapsed').textContent = '';
+    showProgress(true);
+    updateProgress(0, '正在上传视频...');
+    cacheBust = Date.now();
+    document.getElementById('fileInfoText').textContent =`文件大小: ${(selectedFile.size / 1024 / 1024).toFixed(1)} MB`;
+
+    currentRenderModel = getRenderModel();
+
+    // Reset 3D result
+    if (window.__viewer) window.__viewer.reset();
+    document.getElementById('viewerFollow').checked = false;
+    const viewerError = document.getElementById('viewerError');
+    viewerError.style.display = 'none';
+    viewerError.textContent = '';
+    btnBip.disabled = true;
+
+    try {
+        // 已上传则直接复用，否则补传一次
+        const uploadedFile = uploadedName || await ensureUploaded();
+        if (!uploadedFile) {
+            showError('视频上传未完成，请重试');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('filename', uploadedFile);
+
+        // 页面上未暴露的项（smooth / correction_mode / hand / preset /
+        // auto_floor / floor / pelvis_offset / resource / spine_links）由后端取默认值
+        formData.append('camera', document.getElementById('exmrCamera').value);
+        formData.append('correction', boolField('exmrCorrection'));
+        formData.append('foot', boolField('exmrFoot'));
+        formData.append('balance', boolField('exmrBalance'));
+        formData.append('spine', boolField('exmrSpine'));
+        formData.append('head', boolField('exmrHead'));
+        formData.append('foot_orientation', boolField('exmrFootOrientation'));
+        formData.append('render_model', currentRenderModel);
+        formData.append('elbow_orient', checkedValue('exmrElbowOrient', '1'));
+
+        const resp = await fetch('/api/generate', {
+            method: 'POST',
+            body: formData,
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok || data.error) {
+            showError(data.error || '请求失败');
+            return;
+        }
+
+        currentTaskId = data.task_id;
+
+        if (data.status === 'queued') {
+            updateProgress(0, `排队中... 位置: ${data.position}`);
+        }
+
+        pollProgress(data.task_id);
+
+    } catch (err) {
+        showError('网络请求失败: ' + err.message);
+    }
+}
+
+function pollProgress(taskId) {
+    if (pollingTimer) clearInterval(pollingTimer);
+
+    pollingTimer = setInterval(async () => {
+        try {
+            const resp = await fetch('/api/progress/' + taskId);
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+                showError(data.message || '获取进度失败');
+                return;
+            }
+
+            updateProgress(data.progress, data.message);
+
+            if (data.status === 'generating' || data.status === 'queued') {
+                // Still running, keep polling
+            } else if (data.status === 'completed') {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+                stopElapsedTimer();
+                setUILocked(false);
+                showProgress(false);
+                document.getElementById('viewerElapsed').textContent =
+                    `用时：${formatElapsed(Date.now() - generationStartTime)}`;
+
+                if (data.glb_url && window.__viewer) {
+                    window.__viewer.load(data.glb_url + '?t=' + cacheBust,
+                        { fps: data.fps || 30, frameCount: data.frame_count || 0,
+                          model: currentRenderModel })
+                        .catch(() => {});
+                } else {
+                    const err = document.getElementById('viewerError');
+                    err.style.display = '';
+                    err.textContent = data.glb_error || '3D 预览生成失败';
+                }
+                if (data.bip_url) {
+                    btnBip.disabled = false;
+                }
+            } else if (data.status === 'error') {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+                showError(data.message || '处理失败');
+            }
+        } catch (err) {
+            clearInterval(pollingTimer);
+            pollingTimer = null;
+            showError('轮询失败: ' + err.message);
+        }
+    }, 500);
+}
+
+function downloadBip() {
+    if (activeDemo >= 0) {
+        const demo = DEMOS[activeDemo];
+        if (!demo || !demo.bip) return;
+        const a = document.createElement('a');
+        a.href = demo.bip;
+        a.download = demo.name + '.bip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+    }
+    if (!currentTaskId) return;
+    window.open('/api/bip/' + currentTaskId, '_blank');
+}
+
+</script>
+
+<script type="module">
+import { ModelViewer } from '/static/viewer.js';
+
+const viewer = new ModelViewer(document.getElementById('viewerCanvas'), {
+    onStateChange: (s) => {
+        document.getElementById('viewerLoading').style.display = s.loading ? '' : 'none';
+        const err = document.getElementById('viewerError');
+        err.style.display = s.error ? '' : 'none';
+        if (s.error) err.textContent = s.error;
+        document.getElementById('viewerIdleHint').style.display =
+            (s.ready || s.loading || s.error) ? 'none' : '';
+        document.getElementById('viewerTimeline').max = Math.max(0, (s.frameCount || 1) - 1);
+        document.getElementById('viewerTimeline').value = s.frame || 0;
+        document.getElementById('viewerFrameLabel').textContent =
+            `${(s.frame || 0) + 1} / ${s.frameCount || 0}`;
+    }
+});
+window.__viewer = viewer;
+
+document.querySelectorAll('[data-view]').forEach(b =>
+    b.addEventListener('click', () => viewer.setView(b.dataset.view)));
+document.getElementById('viewerFollow').addEventListener('change',
+    e => viewer.setFollow(e.target.checked));
+document.getElementById('viewerPlayPause').addEventListener('click', () => {
+    const v = document.getElementById('uploadPreview');
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+});
+// 3D 的逐帧/首尾按钮改变帧后，同步回视频时间轴
+function syncVideoFromViewer() {
+    const v = document.getElementById('uploadPreview');
+    if (v.duration && isFinite(v.duration) && viewer.state.frameCount > 1) {
+        v.currentTime = (viewer.state.frame / (viewer.state.frameCount - 1)) * v.duration;
+    }
+}
+document.getElementById('viewerPrev').addEventListener('click', () => { viewer.step(-1); syncVideoFromViewer(); });
+document.getElementById('viewerNext').addEventListener('click', () => { viewer.step(1); syncVideoFromViewer(); });
+document.getElementById('viewerFirst').addEventListener('click', () => { viewer.first(); syncVideoFromViewer(); });
+document.getElementById('viewerLast').addEventListener('click', () => { viewer.last(); syncVideoFromViewer(); });
+document.getElementById('viewerTimeline').addEventListener('input', e => {
+    const value = +e.target.value;   // capture before pause() re-emits state
+    viewer.pause();
+    viewer.seekFrame(value);
+    const v = document.getElementById('uploadPreview');
+    if (v.duration && isFinite(v.duration)) {
+        v.currentTime = (value / Math.max(1, (viewer.state.frameCount || 1) - 1)) * v.duration;
+    }
+});
+document.getElementById('viewerLoop').addEventListener('change',
+    e => viewer.setLoop(e.target.checked));
+document.getElementById('viewerSpeed').addEventListener('change',
+    e => viewer.setSpeed(+e.target.value));
+</script>
+
+<script>
+(function () {
+    const root = document.documentElement;
+    const btn = document.getElementById('themeSwitch');
+    const thumb = document.getElementById('themeThumb');
+
+    function apply(dark) {
+        root.dataset.theme = dark ? 'dark' : 'light';
+        btn.setAttribute('aria-checked', dark ? 'true' : 'false');
+        thumb.textContent = dark ? '☾' : '☀';
+        // 3D 预览由 viewer.js 自行读取初始主题；这里只处理运行中的切换
+        if (window.__viewer && window.__viewer.setTheme) window.__viewer.setTheme(dark);
+    }
+
+    apply(root.dataset.theme === 'dark');
+    btn.addEventListener('click', function () {
+        const dark = root.dataset.theme !== 'dark';
+        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+        apply(dark);
+    });
+})();
+
+// 标题栏版本徽标：从后端读取 version.json 的版本信息
+(function () {
+    const badge = document.getElementById('versionBadge');
+    if (!badge) return;
+    fetch('/api/version')
+        .then(resp => resp.ok ? resp.json() : Promise.reject())
+        .then(info => {
+            badge.textContent = info.version || '未知';
+            const tip = [];
+            if (info.date) tip.push('日期：' + info.date);
+            if (info.notes) tip.push(info.notes);
+            badge.title = tip.length ? tip.join('\n') : '管线版本';
+        })
+        .catch(() => { badge.textContent = '版本未知'; });
+})();
+</script>
+
+</body>
+</html>

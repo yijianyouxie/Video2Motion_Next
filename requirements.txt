@@ -1,0 +1,7 @@
+# 服务端依赖（Windows，Python 3.10+）
+# 由 setup.bat / python setup.py 自动装进项目内的 .venv
+flask>=2.0
+numpy>=1.20
+av>=10.0
+# 只用于把 ExMR 输出的 .pt 转成 npz；Windows 上 PyPI 的 torch 就是 CPU 版
+torch>=2.6
