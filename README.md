@@ -4,8 +4,9 @@
 
 单机 Windows 服务：Flask 起一个网页，调用内置的 ExMR 推理链做动作重建，
 再用 3ds Max 生成 BIP、用 Blender / 3ds Max 生成网页里的 GLB 预览。
-安装包内已包含推理链所需的全部 Python runtime 与模型权重（`video2motion/`），
-无需再安装其他 AI 框架。
+
+仓库里只有代码（约 85MB）。推理链需要两套 Python runtime（10.5GB）和模型权重（约 12GB），
+这些不进 git，由 `setup.bat` 现场生成/下载。**装好之后完全离线可用。**
 
 ## 快速开始
 
@@ -13,42 +14,48 @@
 
 - Windows 10/11，NVIDIA 显卡（8GB 显存可跑，建议 12GB+）
 - Python 3.10+（装的时候勾上 *Add python.exe to PATH*）
+- 磁盘预留 30GB（两套 runtime 10.5GB + 权重 12GB + 运行缓存）
 - Blender 2.90.1 + `smpl_blender_addon`（「预览模型=默认」时用）
 - Autodesk 3ds Max 2016（BIP 导出、「预览模型=男/女」时用）
 
 ```bat
 REM 1) 取代码
 git clone https://github.com/yijianyouxie/Video2Motion_Next.git
+cd Video2Motion_Next
 
-REM 2) 建环境：装 flask / numpy / av / torch 到项目内的 .venv
+REM 2) 网页服务环境：flask / numpy / av / torch 装进项目内 .venv
 setup.bat
 
-REM 3) 下载可公开获取的模型权重（约 9.4GB，自动校验 sha256）
+REM 3) 重建两套推理 runtime（下载 7.6GB，落地 10.5GB）
+setup.bat --build-runtime
+
+REM 4) 下载可公开获取的模型权重（约 9.4GB，自动校验 sha256）
 setup.bat --download
 
-REM 4) 按提示手动补 3 类受许可限制的文件（见下表），然后复核
-setup.bat --check
+REM 5) 按提示手动补受许可限制的文件（见下表）
 
-REM 5) 启动
+REM 6) 自检 + 启动
+setup.bat --check
 Start.bat
 ```
 
 浏览器会自动打开 <http://127.0.0.1:8000>。之后每次只需双击 `Start.bat`。
 
-> 只想先确认环境是否齐全：`setup.bat --check`（不安装任何东西，只打印自检结果）。
+第 3、4 步合计要下载 17GB，按带宽可能要几十分钟到几小时；两者都支持中断续跑，
+失败重跑不会重复下载。
 
-### 运行文件从哪来
+## 安装要准备哪些东西
 
-`video2motion/` 里有 10.5GB 的两套推理 runtime 和约 12GB 模型权重，git 仓库只放代码（69MB）。
-其余按下表准备：
+`video2motion/` 是推理链的落脚点，其中只有代码随仓库分发：
 
 | 内容 | 体积 | 怎么得到 |
 |---|---|---|
-| 代码（本仓库） | 69 MB | `git clone` |
-| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat --build-runtime` 现场构建（按下表说明，下载 7.6GB）；也可直接用发布包里的预构建版本 |
+| 代码（本仓库，含 `video2motion/mocap`、`third_party`） | ~85 MB | `git clone` |
+| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat --build-runtime` 自动构建 |
 | 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat --download` 自动下载并校验 |
 | SAM 3D Body（`model.ckpt`、`model_config.yaml`、`assets/mhr_model.pt`） | ~2.8 GB | 在 [sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) 接受条款后下载 |
 | SMPL-X Neutral、MANO Right | ~110 MB | 在 [SMPL-X](https://smpl-x.is.tue.mpg.de/) / [MANO](https://mano.is.tue.mpg.de/) 注册后下载 |
+| ffmpeg / ffprobe | ~280 MB | 放进 `video2motion/tools/bin/`，或让它们在 PATH 里 |
 
 手动文件的落位（路径与文件名不要改）：
 
@@ -61,54 +68,45 @@ video2motion/models/body_models/mano/MANO_RIGHT.pkl
 ```
 
 每个权重旁边会生成 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
-如果是手工拷进来的，要保留文件时间戳（`robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
+手工拷进来的必须保留文件时间戳（`robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
 
-### 不想用发布包里的 runtime？
+## runtime 是怎么构建的
 
-项目根目录的 `runtime-lock.json` 记录了每套 runtime 的确切构成：Python 版本
+项目根目录的 `runtime-lock.json` 钉死了每套 runtime 的构成：Python 版本
 （shared 用 3.10.22、exmr 用 3.12.10）和 182 个 wheel 的文件名、URL、sha256。
 `setup.bat --build-runtime` 会：
 
-1. 用 [uv](https://github.com/astral-sh/uv) 装好对应版本的独立 Python（缺 uv 时自动下载）；
+1. 用 [uv](https://github.com/astral-sh/uv) 装好对应版本的独立 Python（本机缺 uv 时自动下载）；
 2. 把 Python 复制成 `video2motion/runtime` / `runtime_exmr`；
-3. 按锁文件逐个下载 wheel（存在 `.tools/wheels`，可断点续跑）、校验 sha256，
-   用 `--no-deps` 装进去；
+3. 按锁文件逐个下载 wheel（缓存在 `.tools/wheels`，可断点续跑）、校验 sha256，
+   用 `--no-deps` 精确安装；
 4. 跑 `worker_boot.py --runtime-check` 自检。
 
-下载 7.6GB、占地 10.5GB，按带宽可能要几十分钟到几小时。构建失败不会影响已存在的
-`video2motion/`，可以反复重试。单独重建某一套：`python build_runtime.py --group shared`。
+单独重建某一套：`python build_runtime.py --group shared`；
+换了缓存盘：`python build_runtime.py --root D:\v2m`（只影响输出位置，缓存仍在 `.tools`）。
 
-### 其他命令
+## 其他命令
 
 | 命令 | 作用 |
 |---|---|
 | `setup.bat` | 建 `.venv` + 装依赖 + 自检 + 生成 `config.py` |
 | `setup.bat --venv-only` | 只建 `.venv` 并装依赖（`Start.bat` 首次启动自动用） |
-| `setup.bat --build-runtime` | 按 `runtime-lock.json` 重建两套推理 runtime（7.6GB 下载，10.5GB 落地） |
-| `setup.bat --download` | 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256 校验） |
-| `setup.bat --check` | 只自检：依赖、两套推理 runtime、关键模型 |
+| `setup.bat --build-runtime` | 重建两套推理 runtime（7.6GB 下载，10.5GB 落地） |
+| `setup.bat --download` | 下载可公开获取的模型权重（9.4GB，断点续传 + sha256） |
+| `setup.bat --check` | 只自检：依赖、ffmpeg、两套 runtime、关键模型 |
 | `setup.bat --clean` | 删除运行产物（`tasks/`、`logs/`、临时参数文件） |
 | `.venv\Scripts\python.exe app.py 8001` | 指定端口启动 |
 
-## 安装包里有什么
-
-| 目录 / 文件 | 说明 |
-|---|---|
-| `video2motion/` | ExMR 推理链：两套独立 Python runtime（3.10 / 3.12）+ 模型权重，约 22GB。runtime 随发布包提供、权重可自动下载，详见上一节 |
-| `.venv/` | 网页服务用的 Python 环境（flask / numpy / av / torch），`setup.bat` 自动创建 |
-| `config.py` | 本机路径：Blender 与 3ds Max 的可执行文件。首次运行自动从模板生成 |
-
-服务端依赖只有 `flask / numpy / av / torch`（见 `requirements.txt`）；
-ExMR 自身的依赖装在 `video2motion/runtime` 与 `video2motion/runtime_exmr` 里，已随包提供。
-
-## 目录
+## 仓库结构
 
 ```
 app.py                    Flask 后端：上传、串行任务队列、BIP 导出、GLB 预览
 exmr_pipeline.py          ExMR 段执行器：驱动 video2motion 的 worker 链，产出 BVH + npz
-setup.py / setup.bat      一键搭建
+setup.py / setup.bat      一键搭建（环境 / runtime / 权重 / 自检 / 清理）
+build_runtime.py          按 runtime-lock.json 重建推理 runtime
+runtime-lock.json         runtime 的 Python 版本与 182 个 wheel 的 URL / sha256
 Start.bat                 启动（首次自动建 .venv，异常自动重启最多 3 次）
-clean_bvh_autodesk.py     BVH 清理（本仓库只用 --arm-only 做手臂 T→A）
+clean_bvh_autodesk.py     BVH 清理（只用 --arm-only 做手臂 T→A）
 convert_npz_22to24.py     SMPL 22 → 24 关节
 bvh_to_bip.ms             3ds Max：BVH → biped .bip
 max_export_fbx.ms         3ds Max：角色 + BIP → FBX（男/女预览用）
@@ -118,15 +116,15 @@ failure_log.py            失败记录与重启计数
 templates/index.html      单页前端
 static/                   viewer.js、three.js、demo 示例
 3DModelTemplate/          male / female 角色场景（.max + 贴图）
-config.example.py         本机配置模板
-video2motion/             ExMR worker 链（随包提供）
+config.example.py         本机配置模板（Blender / 3ds Max 路径）
+video2motion/             ExMR 推理链
   worker_boot.py / mocap/      worker 实现与 runtime 选择
-  runtime/                     Python 3.10：prepare / track / correct / export / rig
-  runtime_exmr/                Python 3.12：exmr_preprocess / features / exmr
-  models/                      ExMR 用到的权重（exmr / sapiens2 / sam / hamer / smplx …）
-  third_party/                 ExMR、GVHMR(hmr4d)、KimodoMotionCorrection
-  tools/bin/                   ffmpeg、ffprobe
+  third_party/                 ExMR、GVHMR(hmr4d)、KimodoMotionCorrection（含 LICENSE）
   native_compat/               pytorch3d 兼容层
+  runtime/  runtime_exmr/      安装时生成（Python 3.10 / 3.12）
+  models/                      安装时下载（权重）
+  tools/bin/                   ffmpeg、ffprobe
+  cache/  projects/            运行时生成（视频暂存、工程、中间结果）
 ```
 
 ## 管线
@@ -166,9 +164,10 @@ video2motion/             ExMR worker 链（随包提供）
 
 ## 常见问题
 
-- **首次启动慢**：要下载 torch（约 200MB）；首次推理会把模型硬链接到 runtime，也要几十秒。
+- **安装耗时长**：`--build-runtime` 7.6GB、`--download` 9.4GB，按带宽从几十分钟到几小时。两者都可断点续跑。
+- **`--check` 报 `缺少 ffmpeg`**：把 `ffmpeg.exe`、`ffprobe.exe` 放进 `video2motion/tools/bin/`，或加入 PATH。
 - **BIP 导出失败或卡住**：3ds Max headless 偶发被弹窗阻塞。BIP 失败会触发服务重启（退出码 42，最多 3 次）；GLB 预览失败只降级，不影响 BIP。
-- **提示模型损坏 / 缺少模型**：模型旁的 `*.receipt.json` 记着文件大小与 mtime，手工搬运 `video2motion/` 时要用保留时间戳的方式（`robocopy /DCOPY:DAT`）。
+- **提示模型损坏 / 缺少模型**：模型旁的 `*.receipt.json` 记着文件大小与 mtime，手工搬运要保留时间戳（`robocopy /DCOPY:DAT`）。
 - **移动或重命名整个目录后缓存失效**：工程 key 含视频绝对路径，`video2motion/projects/` 下的旧工程可以直接删掉重跑。
 - **显存**：8GB 可以跑，但和别的占卡程序同时开容易 OOM。
 
@@ -184,7 +183,7 @@ video2motion/             ExMR worker 链（随包提供）
 | 内存 | 32GB |
 | 操作系统 | Windows 10 企业版 22H2（19045） |
 | 网页服务环境 | Python 3.13.2（项目内 `.venv`），torch 2.15.0+cpu |
-| ExMR 推理环境 | `video2motion/runtime` Python 3.10.22 + torch 2.7.1+cu128；`video2motion/runtime_exmr` Python 3.12.10 + torch 2.8.0+cu128 |
+| ExMR 推理环境 | `runtime` Python 3.10.22 + torch 2.7.1+cu128；`runtime_exmr` Python 3.12.10 + torch 2.8.0+cu128 |
 | Blender | 2.90.1 + `smpl_blender_addon` |
 | 3ds Max | 2016 |
 

@@ -7,8 +7,14 @@ config.py
 # build_runtime.py 的下载缓存（uv / Python / wheel，可达数 GB）
 .tools/
 
-# ExMR 推理链与模型权重（约 22GB，随安装包分发，不放进 git）
-/video2motion/
+# ExMR 推理链：代码入库，体积大的部分（runtime / 模型 / 缓存 / 工具）不入库
+/video2motion/runtime/
+/video2motion/runtime_exmr/
+/video2motion/models/
+/video2motion/cache/
+/video2motion/projects/
+/video2motion/tools/bin/*.exe
+/video2motion/third_party/GVHMR/inputs/
 
 # 运行产物
 tasks/
