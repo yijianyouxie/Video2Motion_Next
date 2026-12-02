@@ -245,6 +245,15 @@ def check_install() -> bool:
     else:
         say('[ OK ] video2motion 关键文件齐全')
 
+    tools = VIDEO2MOTION / 'tools' / 'bin'
+    if all((tools / f'{name}.exe').exists() for name in ('ffmpeg', 'ffprobe')):
+        say('[ OK ] ffmpeg / ffprobe（随 video2motion/tools/bin）')
+    elif shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        say('[ OK ] ffmpeg / ffprobe（来自 PATH）')
+    else:
+        say('[FAIL] 缺少 ffmpeg / ffprobe：放进 video2motion/tools/bin/ 或加入 PATH')
+        ok = False
+
     python = venv_python()
     if not python.exists():
         say('[FAIL] 缺少 .venv（先运行 setup.bat）')
