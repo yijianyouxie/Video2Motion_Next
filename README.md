@@ -32,17 +32,20 @@ setup.bat --build-runtime
 REM 4) 下载可公开获取的模型权重（约 9.4GB，自动校验 sha256）
 setup.bat --download
 
-REM 5) 按提示手动补受许可限制的文件（见下表）
+REM 5) 下载 ffmpeg / ffprobe（约 114MB）
+setup.bat --fetch-tools
 
-REM 6) 自检 + 启动
+REM 6) 按提示手动补受许可限制的文件（见下表）
+
+REM 7) 自检 + 启动
 setup.bat --check
 Start.bat
 ```
 
 浏览器会自动打开 <http://127.0.0.1:8000>。之后每次只需双击 `Start.bat`。
 
-第 3、4 步合计要下载 17GB，按带宽可能要几十分钟到几小时；两者都支持中断续跑，
-失败重跑不会重复下载。
+第 3、4 步合计要下载 17GB，按带宽可能要几十分钟到几小时；加上第 5 步的 ffmpeg，
+总计约 17.1GB。每一步都支持中断续跑，失败重跑不会重复下载。
 
 ## 安装要准备哪些东西
 
@@ -55,7 +58,7 @@ Start.bat
 | 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat --download` 自动下载并校验 |
 | SAM 3D Body（`model.ckpt`、`model_config.yaml`、`assets/mhr_model.pt`） | ~2.8 GB | 在 [sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) 接受条款后下载 |
 | SMPL-X Neutral、MANO Right | ~110 MB | 在 [SMPL-X](https://smpl-x.is.tue.mpg.de/) / [MANO](https://mano.is.tue.mpg.de/) 注册后下载 |
-| ffmpeg / ffprobe | ~280 MB | 放进 `video2motion/tools/bin/`，或让它们在 PATH 里 |
+| ffmpeg / ffprobe | ~280 MB | `setup.bat --fetch-tools` 自动下载（约 114MB 压缩包）；已有则放 `video2motion/tools/bin/` 或加入 PATH |
 
 手动文件的落位（路径与文件名不要改）：
 
@@ -92,6 +95,7 @@ video2motion/models/body_models/mano/MANO_RIGHT.pkl
 | `setup.bat` | 建 `.venv` + 装依赖 + 自检 + 生成 `config.py` |
 | `setup.bat --venv-only` | 只建 `.venv` 并装依赖（`Start.bat` 首次启动自动用） |
 | `setup.bat --build-runtime` | 重建两套推理 runtime（7.6GB 下载，10.5GB 落地） |
+| `setup.bat --fetch-tools` | 下载 ffmpeg / ffprobe 到 `video2motion/tools/bin/`（约 114MB，sha256 校验） |
 | `setup.bat --download` | 下载可公开获取的模型权重（9.4GB，断点续传 + sha256） |
 | `setup.bat --check` | 只自检：依赖、ffmpeg、两套 runtime、关键模型 |
 | `setup.bat --clean` | 删除运行产物（`tasks/`、`logs/`、临时参数文件） |
@@ -165,7 +169,7 @@ video2motion/             ExMR 推理链
 ## 常见问题
 
 - **安装耗时长**：`--build-runtime` 7.6GB、`--download` 9.4GB，按带宽从几十分钟到几小时。两者都可断点续跑。
-- **`--check` 报 `缺少 ffmpeg`**：把 `ffmpeg.exe`、`ffprobe.exe` 放进 `video2motion/tools/bin/`，或加入 PATH。
+- **`--check` 报 `缺少 ffmpeg`**：跑 `setup.bat --fetch-tools`；也可自己把 `ffmpeg.exe`、`ffprobe.exe` 放进 `video2motion/tools/bin/`，或加入 PATH。
 - **BIP 导出失败或卡住**：3ds Max headless 偶发被弹窗阻塞。BIP 失败会触发服务重启（退出码 42，最多 3 次）；GLB 预览失败只降级，不影响 BIP。
 - **提示模型损坏 / 缺少模型**：模型旁的 `*.receipt.json` 记着文件大小与 mtime，手工搬运要保留时间戳（`robocopy /DCOPY:DAT`）。
 - **移动或重命名整个目录后缓存失效**：工程 key 含视频绝对路径，`video2motion/projects/` 下的旧工程可以直接删掉重跑。

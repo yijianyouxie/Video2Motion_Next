@@ -11,6 +11,7 @@ ExMR 推理链位于 video2motion/（两套 Python runtime + 模型权重）。
 用法：
   python setup.py              # 完整搭建
   python setup.py --venv-only  # 只建 .venv 并装依赖（Start.bat 首次启动自动用）
+  python setup.py --fetch-tools    # 下载 ffmpeg / ffprobe 到 video2motion/tools/bin
   python setup.py --download   # 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256）
   python setup.py --build-runtime  # 按 runtime-lock.json 重建两套推理 runtime（7.6GB 下载）
   python setup.py --check      # 只自检，不安装任何东西
@@ -25,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -208,6 +210,88 @@ def download_weights() -> bool:
     return ok
 
 
+# ── ffmpeg ───────────────────────────────────────────────────────────────
+FFMPEG_URL = 'https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip'
+FFMPEG_SHA256 = 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd'
+FFMPEG_BYTES = 119467219
+
+
+def download_file(url: str, dest: Path, sha256: str, expected: int) -> bool:
+    part = dest.with_suffix(dest.suffix + '.part')
+    if part.is_file() and sha256_file(part) == sha256:
+        part.replace(dest)
+        return True
+    have = part.stat().st_size if part.is_file() else 0
+    request = urllib.request.Request(url, headers={'User-Agent': 'Video2Motion-setup'})
+    if have:
+        request.add_header('Range', f'bytes={have}-')
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            total = int(response.headers.get('Content-Length') or 0) + have
+            mode = 'ab' if have and response.status == 206 else 'wb'
+            done = have if mode == 'ab' else 0
+            mark = 0
+            with part.open(mode) as out:
+                while True:
+                    chunk = response.read(4 * 1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    done += len(chunk)
+                    if done - mark >= 20 * 1024 * 1024:
+                        mark = done
+                        pct = f' / {total/1048576:.0f} MB' if total else ''
+                        say(f'      {done/1048576:.0f} MB' + pct)
+    except Exception as exc:                     # noqa: BLE001 - 网络错误统一提示
+        say(f'[FAIL] 下载失败: {exc}')
+        return False
+    size = part.stat().st_size
+    if size < expected:
+        say(f'[FAIL] 下载未完成（{size/1048576:.0f} / {expected/1048576:.0f} MB），重跑会接着下')
+        return False
+    if sha256_file(part) != sha256:
+        part.unlink(missing_ok=True)
+        say('[FAIL] ffmpeg 压缩包 sha256 不匹配，已删除，请重试')
+        return False
+    part.replace(dest)
+    return True
+
+
+def extract_tools(archive: Path, target: Path) -> bool:
+    target.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as z:
+        for member in z.namelist():
+            name = member.rsplit('/', 1)[-1]
+            if name in ('ffmpeg.exe', 'ffprobe.exe') and '/bin/' in member:
+                with z.open(member) as src, (target / name).open('wb') as dst:
+                    shutil.copyfileobj(src, dst)
+    return all((target / f'{name}.exe').is_file() for name in ('ffmpeg', 'ffprobe'))
+
+
+def fetch_tools() -> bool:
+    target = VIDEO2MOTION / 'tools' / 'bin'
+    if all((target / f'{name}.exe').exists() for name in ('ffmpeg', 'ffprobe')):
+        say('[tools] ffmpeg / ffprobe 已存在')
+        return True
+    if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+        say('[tools] 使用 PATH 里的 ffmpeg / ffprobe')
+        return True
+    say('[tools] 下载 ffmpeg（约 114MB，支持断点续传）...')
+    cache = BASE / '.tools'
+    cache.mkdir(parents=True, exist_ok=True)
+    archive = cache / 'ffmpeg.zip'
+    if not archive.is_file() and not download_file(FFMPEG_URL, archive, FFMPEG_SHA256, FFMPEG_BYTES):
+        return False
+    if sha256_file(archive) != FFMPEG_SHA256:
+        archive.unlink(missing_ok=True)
+        say('[FAIL] 缓存里的 ffmpeg.zip 校验失败，已删除')
+        return False
+    say('[tools] 解压 ffmpeg / ffprobe ...')
+    ok = extract_tools(archive, target)
+    say('[tools] 完成' if ok else '[FAIL] 压缩包里没找到 ffmpeg.exe / ffprobe.exe')
+    return ok
+
+
 # ── 自检 ─────────────────────────────────────────────────────────────────
 def check_runtime(profile: str) -> bool:
     python = VIDEO2MOTION / ('runtime_exmr' if profile == 'exmr' else 'runtime') / 'python.exe'
@@ -307,6 +391,7 @@ def main() -> int:
     ap.add_argument('--clean', action='store_true', help='删除运行产物')
     ap.add_argument('--download', action='store_true', help='下载可公开获取的模型权重')
     ap.add_argument('--build-runtime', action='store_true', help='按 runtime-lock.json 重建推理 runtime')
+    ap.add_argument('--fetch-tools', action='store_true', help='下载 ffmpeg / ffprobe 到 video2motion/tools/bin')
     args = ap.parse_args()
 
     say(f'Video2Motion setup  ({BASE})')
@@ -315,6 +400,8 @@ def main() -> int:
     if args.build_runtime:
         python = str(venv_python()) if venv_python().exists() else sys.executable
         return subprocess.run([python, str(BASE / 'build_runtime.py')]).returncode
+    if args.fetch_tools:
+        return 0 if fetch_tools() else 1
     if args.download:
         return 0 if download_weights() else 1
     if args.check:
@@ -325,6 +412,7 @@ def main() -> int:
     ensure_config()
     if args.venv_only:
         return 0
+    fetch_tools()
 
     if not check_install():
         say('')
