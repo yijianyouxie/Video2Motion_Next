@@ -1,5 +1,6 @@
-# 本机配置（路径因机器而异）
-config.py
+# 本机配置（路径因机器而异）。只忽略根目录这一份；
+# 第三方库里的 config.py 是源码，必须入库，否则 clone 后 import 失败
+/config.py
 
 # 本机 Python 环境（setup.bat 自动创建）
 .venv/
