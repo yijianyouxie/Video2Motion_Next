@@ -32,7 +32,6 @@ FFMPEG = ROOT / "video2motion" / "tools" / "bin" / "ffmpeg.exe"
 OUT = ROOT / "docs" / "showcase"
 WORK = OUT / "_work"
 SCREENS = OUT / "assets" / "screens"
-SLIDES = WORK / "slides"
 FRAMES = WORK / "frames"
 GIFWORK = WORK / "gif"
 VIDEOS = OUT / "assets" / "video"
@@ -61,9 +60,9 @@ def sha256(path: Path) -> str:
 
 
 def ensure_dirs() -> None:
-    for d in (SCREENS, SLIDES, FRAMES, GIFWORK, VIDEOS, GIFS, WORK):
+    for d in (SCREENS, FRAMES, GIFWORK, VIDEOS, GIFS, WORK):
         d.mkdir(parents=True, exist_ok=True)
-    for d in (SLIDES, FRAMES, GIFWORK):
+    for d in (FRAMES, GIFWORK):
         for f in d.glob("*"):
             if f.is_file():
                 f.unlink()
@@ -99,38 +98,11 @@ def wait_viewer(page, timeout: int = 45000) -> None:
     page.wait_for_timeout(500)
 
 
-def set_caption(page, text: str) -> None:
-    page.evaluate("""(text) => {
-        let d = document.getElementById('__showcase_caption');
-        if (!d) {
-            d = document.createElement('div');
-            d.id = '__showcase_caption';
-            document.body.appendChild(d);
-        }
-        d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;' +
-            'background:rgba(8,12,20,.84);color:#fff;padding:24px 48px 28px;' +
-            'font:600 38px/1.45 "Microsoft YaHei","微软雅黑",sans-serif;' +
-            'text-align:center;letter-spacing:1px;pointer-events:none;' +
-            'border-top:3px solid #4da3ff;box-shadow:0 -10px 30px rgba(0,0,0,.35);';
-        d.textContent = text;
-    }""", text)
-    page.wait_for_timeout(250)
-
-
-def clear_caption(page) -> None:
-    page.evaluate("""() => {
-        const d = document.getElementById('__showcase_caption');
-        if (d) d.remove();
-    }""")
-
-
 def step(page, t0, manifest, name, caption, duration, note) -> None:
     page.wait_for_timeout(1800)
     clean = SCREENS / f"{name}.png"
+    # 不再往页面注入字幕：连续录屏会把它一起录进去，造成和烧录字幕重复
     page.screenshot(path=str(clean))
-    set_caption(page, caption)
-    page.screenshot(path=str(SLIDES / f"{name}.png"))
-    clear_caption(page)
     manifest.append({
         "step": name, "caption": caption, "duration": duration, "note": note,
         "time": round(time.monotonic() - t0, 2),
@@ -396,24 +368,41 @@ def concat_list(paths: list[str], durations: list[float], out: Path) -> None:
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+# 最终视频里出现的步骤，字幕逐条对应画面操作
+CAPTIONS = {
+    "01_home": "上传视频 → 重建 3D 人体动作 → 导出 3ds Max BIP 动作文件",
+    "02_demo_panel": "点击「示例视频」，快速预览三组真实的视频转动作结果",
+    "03_demo1": "示例一 · 去年夏天：左侧原视频与右侧 3D 动作逐帧同步播放",
+    "04_demo2": "示例二 · 男子舞蹈：舞蹈动作的 3D 重建结果",
+    "05_demo3": "示例三 · 女子舞蹈：不同人物与动作的重建效果",
+    "07_free_rotate": "按住鼠标拖拽，自由旋转 3D 视角检查动作细节",
+    "08_playback": "逐帧、首末帧、时间轴与倍速播放，精确核对每一帧",
+    "09_params": "参数区：相机、动作修正、预览模型、肘朝向等均可配置",
+    "10_bip_download": "点击「下载 BIP 动作文件」，获得可导入 3ds Max 的动作文件",
+}
+# 不展示在最终视频里的步骤：预设视角切换、主题切换
+DROP_STEPS = {"06_views", "11_light_theme"}
+
+
+def write_srt(entries: list[tuple[float, float, str]], path: Path) -> None:
+    def stamp(t: float) -> str:
+        h, m = int(t // 3600), int((t % 3600) // 60)
+        s = t - h * 3600 - m * 60
+        return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", ",")
+
+    lines = []
+    for i, (start, end, text) in enumerate(entries, 1):
+        lines += [str(i), f"{stamp(start)} --> {stamp(end)}", text, ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def encode() -> None:
     manifest = json.loads((WORK / "manifest.json").read_text(encoding="utf-8"))
     steps = manifest["steps"]
     windows = manifest["windows"]
     regions = manifest["regions"]
+    t0 = manifest["t0"]
 
-    # 字幕版：真实截图 + 中文字幕卡片
-    slide_paths = [str((SLIDES / f"{s['step']}.png").as_posix()) for s in steps]
-    concat_list(slide_paths, [s["duration"] for s in steps], WORK / "slides.txt")
-    run_ffmpeg([
-        "-f", "concat", "-safe", "0", "-i", str(WORK / "slides.txt"),
-        "-vf", "scale=1280:720:flags=lanczos,fps=25",
-        "-c:v", "libx264", "-crf", "22", "-preset", "medium",
-        "-pix_fmt", "yuv420p", str(VIDEOS / "showcase_slides.mp4"),
-    ])
-    log(f"字幕版视频已生成，时长 {sum(s['duration'] for s in steps):.0f} 秒")
-
-    # 连续录屏版：按真实时间戳编码
     rows = []
     with (WORK / "timestamps.csv").open(encoding="utf-8") as f:
         next(f)
@@ -421,27 +410,28 @@ def encode() -> None:
             t, name = line.strip().split(",")
             rows.append((float(t), name))
     if len(rows) < 2:
-        raise RuntimeError("录屏帧不足，无法生成连续视频")
-    names = [n for _, n in rows]
-    durs = [max(0.02, rows[i + 1][0] - rows[i][0]) for i in range(len(rows) - 1)]
-    concat_list(names, durs, FRAMES / "frames.txt")
+        raise RuntimeError("录屏帧不足，无法生成视频")
+
+    # 完整录屏仅作为 GIF 源，不进入 assets
+    full_names = [n for _, n in rows]
+    full_durs = [max(0.02, rows[i + 1][0] - rows[i][0]) for i in range(len(rows) - 1)]
+    concat_list(full_names, full_durs, FRAMES / "frames.txt")
     run_ffmpeg([
         "-f", "concat", "-safe", "0", "-i", "frames.txt",
-        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=25",
+        "-vf", "scale=1280:720:flags=lanczos,fps=25",
         "-c:v", "libx264", "-crf", "23", "-preset", "veryfast",
-        "-pix_fmt", "yuv420p", str(VIDEOS / "showcase_screencast.mp4"),
+        "-pix_fmt", "yuv420p", str(WORK / "screencast_full.mp4"),
     ], cwd=FRAMES)
-    log(f"连续录屏视频已生成，时长 {sum(durs):.1f} 秒")
 
     # GIF：从连续录屏中按真实时间窗口截取（示例播放 / 鼠标旋转）
-    screencast = VIDEOS / "showcase_screencast.mp4"
+    screencast = WORK / "screencast_full.mp4"
     video_t0 = rows[0][0]
     scale = 1280 / 1920  # CDP 录屏从 1920x1080 缩到 1280x720
     for prefix in ("demo1", "demo2", "demo3", "view_rotate"):
         w0, w1 = windows[prefix]
         ss = max(0.0, w0 - video_t0)
         dur = max(0.5, w1 - w0)
-        if prefix == "view_rotate":  # 丢掉切换视角残留的一帧
+        if prefix == "view_rotate":
             ss += 0.6
             dur = max(0.5, dur - 0.6)
         r = regions[prefix]
@@ -450,8 +440,7 @@ def encode() -> None:
         cx = max(0, int(r["x"] * scale) // 2 * 2)
         cy = max(0, int(r["y"] * scale) // 2 * 2)
         if prefix == "view_rotate":
-            # GitHub 对 GIF 的渲染上限是 10 MB，控制到约 5 MB。
-            # 输入寻址（-ss 放在 -i 前）让滤镜时间戳从 0 开始，避免 trim 丢帧。
+            # GitHub 对 GIF 的渲染上限是 10 MB，控制到约 5 MB
             vf = (f"crop={cw}:{ch}:{cx}:{cy},fps=8,"
                   "scale=640:-1:flags=lanczos,split[s0][s1];"
                   "[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a")
@@ -464,6 +453,63 @@ def encode() -> None:
                    "-vf", vf, "-loop", "0", str(GIFS / f"{prefix}.gif")]
         run_ffmpeg(cmd)
         log(f"GIF 已生成: {prefix}.gif")
+
+    # 剪掉「预设视角切换」和「主题切换」两段：按真实时间剔除对应帧
+    by_step = {s["step"]: s for s in steps}
+    cut1_start = t0 + by_step["05_demo3"]["time"] + 0.5
+    cut1_end = windows["view_rotate"][0] - 0.5  # 旋转开始前
+    cut2_start = t0 + by_step["10_bip_download"]["time"] + 0.5
+    kept = [(t, n) for t, n in rows
+            if not (cut1_start <= t <= cut1_end or t >= cut2_start)]
+    kept_durs = []
+    for i in range(len(kept) - 1):
+        a, b = kept[i][0], kept[i + 1][0]
+        # 被剪掉的区间跨过这两帧时按硬切处理，否则会留下数秒冻结画面
+        if a <= cut1_start and cut1_end <= b:
+            kept_durs.append(0.04)
+        else:
+            kept_durs.append(max(0.02, b - a))
+    concat_list([n for _, n in kept], kept_durs, FRAMES / "video_frames.txt")
+    run_ffmpeg([
+        "-f", "concat", "-safe", "0", "-i", "video_frames.txt",
+        "-vf", "scale=1280:720:flags=lanczos,fps=25",
+        "-c:v", "libx264", "-crf", "22", "-preset", "medium",
+        "-pix_fmt", "yuv420p", str(WORK / "demo_nosub.mp4"),
+    ], cwd=FRAMES)
+
+    # 把每个步骤的原始时刻映射到剪辑后的新时间轴，让字幕紧贴对应操作
+    anchors, pos = [], 0.0
+    for i, (t, _) in enumerate(kept):
+        anchors.append((t, pos))
+        if i < len(kept_durs):
+            pos += kept_durs[i]
+    total = pos
+
+    def anchor(absolute_t: float) -> float:
+        return min(anchors, key=lambda p: abs(p[0] - absolute_t))[1]
+
+    kept_steps = [s for s in steps if s["step"] not in DROP_STEPS]
+    srt = []
+    for i, s in enumerate(kept_steps):
+        start = 0.0 if i == 0 else anchor(t0 + kept_steps[i - 1]["time"]) + 1.0
+        end = total if i == len(kept_steps) - 1 else anchor(t0 + s["time"]) + 1.0
+        if end <= start:
+            end = start + 1.0
+        srt.append((start, end, CAPTIONS[s["step"]]))
+    write_srt(srt, WORK / "captions.srt")
+
+    style = ("FontName=Microsoft YaHei,FontSize=12,PrimaryColour=&H00FFFFFF,"
+             "OutlineColour=&H00000000,BorderStyle=1,Outline=1,Shadow=0,"
+             "Alignment=2,MarginV=28")
+    run_ffmpeg([
+        "-i", str(WORK / "demo_nosub.mp4"),
+        "-vf", f"subtitles=captions.srt:force_style='{style}'",
+        "-c:v", "libx264", "-crf", "22", "-preset", "medium",
+        "-pix_fmt", "yuv420p", str(VIDEOS / "showcase_demo.mp4"),
+    ], cwd=WORK)
+    for old in ("showcase_slides.mp4", "showcase_screencast.mp4"):
+        (VIDEOS / old).unlink(missing_ok=True)
+    log(f"单一演示视频已生成：showcase_demo.mp4（{total:.1f} 秒）")
 
 
 def main() -> None:
