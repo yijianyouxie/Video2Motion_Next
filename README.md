@@ -40,9 +40,9 @@
 
 ### 功能演示视频
 
-[![功能演示视频封面](docs/showcase/assets/screens/01_home.png)](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_demo.mp4)
+https://github.com/user-attachments/assets/358b8ec5-8dcb-4496-a53b-2cc8d4a17728
 
-[观看完整演示视频（60 秒）](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_demo.mp4) · [下载视频源文件](docs/showcase/assets/video/showcase_demo.mp4)
+[下载视频源文件](docs/showcase/assets/video/showcase_demo.mp4)
 
 ### 完整界面与参数说明
 
