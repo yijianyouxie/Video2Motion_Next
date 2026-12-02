@@ -39,14 +39,23 @@ REQUIRED = [
     'worker_boot.py',
     'runtime/python.exe',
     'runtime_exmr/python.exe',
-    'models/exmr/exmr.safetensors',
-    'models/exmr/sapiens2_1b_pose.safetensors',
-    'models/flowhmr/sam/model.ckpt',
-    'models/handflow/hamer.ckpt',
-    'models/body_models/smplx/SMPLX_NEUTRAL.npz',
     'third_party/ExMR/exmr',
     'third_party/GVHMR/hmr4d',
-    'tools/bin/ffmpeg.exe',
+    # 人体跟踪
+    'models/yolo/yolov8x.pt',
+    # 关键点 / 动作重建
+    'models/exmr/config.json',
+    'models/exmr/exmr.safetensors',
+    'models/exmr/sapiens2_1b_pose.safetensors',
+    # 身体/手部特征（SAM 3D Body + HaMeR）
+    'models/flowhmr/sam/model.ckpt',
+    'models/flowhmr/sam/model_config.yaml',
+    'models/flowhmr/sam/assets/mhr_model.pt',
+    'models/handflow/hamer.ckpt',
+    'models/handflow/mano_mean_params.npz',
+    # 人体模型
+    'models/body_models/smplx/SMPLX_NEUTRAL.npz',
+    'models/body_models/mano/MANO_RIGHT.pkl',
 ]
 # --clean 只删运行产物，不动源码与模型
 CLEAN_TARGETS = [
