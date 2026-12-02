@@ -458,7 +458,8 @@ def encode() -> None:
     by_step = {s["step"]: s for s in steps}
     cut1_start = t0 + by_step["05_demo3"]["time"] + 0.5
     cut1_end = windows["view_rotate"][0] - 0.5  # 旋转开始前
-    cut2_start = t0 + by_step["10_bip_download"]["time"] + 0.5
+    # 不留余量：主题切换紧接着 BIP 截图发生，留 0.5 秒会把浅色主题带进结尾
+    cut2_start = t0 + by_step["10_bip_download"]["time"]
     kept = [(t, n) for t, n in rows
             if not (cut1_start <= t <= cut1_end or t >= cut2_start)]
     kept_durs = []
