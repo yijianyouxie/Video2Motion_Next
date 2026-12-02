@@ -11,6 +11,58 @@
 > ⚠️ **仅限教育、研究与非营利用途。** 内置的 ExMR / GVHMR 采用非商业许可，SMPL-X、MANO
 > 不得再分发。使用前请先读[第三方组件与许可](#第三方组件与许可)。
 
+## 界面与功能展示
+
+> 以下截图、动图和视频全部来自**真实运行的网页界面**（`Start.bat` 启动后访问
+> <http://127.0.0.1:8000>）：示例视频、3D 动作与 BIP 均取自仓库自带的 `static/demo/`，
+> 预览无需跑 GPU 推理、无需 3ds Max / Blender；界面操作由浏览器自动化真实点击 / 拖拽完成。
+> 采集与编码脚本见 [`docs/showcase/capture_showcase.py`](docs/showcase/capture_showcase.py)。
+
+### 主界面
+
+![Video2Motion 主界面：左侧上传视频，右侧 3D 动作预览，下方参数配置](docs/showcase/assets/screens/01_home.png)
+
+打开页面即加载示例：左侧是原始人体动作视频，右侧是重建后的 3D 人体动作，左右时间轴实时同步。
+右上角显示管线版本，点击「下载 BIP 动作文件」即可得到可直接导入 3ds Max 的 `.bip`。
+
+### 三个视频转动作效果
+
+| 示例 | 视频 → 3D 动作同步效果 | 动作文件 |
+|---|---|---|
+| 去年夏天（静态机位） | ![示例一：原视频与 3D 动作同步播放](docs/showcase/assets/gif/demo1.gif) | [last_year_summer_30.bip](static/demo/last_year_summer_30.bip) |
+| 男子舞蹈 | ![示例二：男子舞蹈动作重建](docs/showcase/assets/gif/demo2.gif) | [man_dance_30.bip](static/demo/man_dance_30.bip) |
+| 女子舞蹈 | ![示例三：女子舞蹈动作重建](docs/showcase/assets/gif/demo3.gif) | [women_dance_30.bip](static/demo/women_dance_30.bip) |
+
+> 注：示例一「去年夏天」的 3D 预览目前使用仓库内已有动作文件占位，视频与预览人物不完全一致。
+
+### 3D 视角旋转
+
+![鼠标拖拽自由旋转 3D 人体动作预览](docs/showcase/assets/gif/view_rotate.gif)
+
+右侧预览支持正面 / 背面 / 左侧 / 右侧 / 顶视一键切换，也可以按住鼠标左键自由旋转、滚轮缩放，
+配合逐帧播放检查脚底接触、关节朝向等细节。
+
+![3D 视角切换按钮](docs/showcase/assets/screens/06_views.png)
+
+### 功能演示视频
+
+- **字幕版（72 秒）**：[在线观看 / 下载](docs/showcase/assets/video/showcase_slides.mp4)
+
+  <video src="docs/showcase/assets/video/showcase_slides.mp4" width="720" controls></video>
+
+- **连续录屏版（73 秒）**：[在线观看 / 下载](docs/showcase/assets/video/showcase_screencast.mp4)
+
+  <video src="docs/showcase/assets/video/showcase_screencast.mp4" width="720" controls></video>
+
+演示流程：首页 → 示例面板 → 三组视频转动作效果 → 3D 视角切换与自由旋转 → 播放控制 →
+参数配置 → 真实下载 BIP → 深色 / 浅色主题切换。
+
+### 完整界面与参数说明
+
+![参数配置区：相机、动作修正、预览模型、肘朝向](docs/showcase/assets/screens/09_params.png)
+
+各参数的含义和推荐设置见下方 [界面参数](#界面参数) 一节。
+
 ## 快速开始
 
 前置条件：
