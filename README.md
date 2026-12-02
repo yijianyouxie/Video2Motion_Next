@@ -8,6 +8,9 @@
 仓库里只有代码（约 85MB）。推理链需要两套 Python runtime（10.5GB）和模型权重（约 12GB），
 这些不进 git，由 `setup.bat` 现场生成/下载。**装好之后完全离线可用。**
 
+> ⚠️ **仅限教育、研究与非营利用途。** 内置的 ExMR / GVHMR 采用非商业许可，SMPL-X、MANO
+> 不得再分发。使用前请先读[第三方组件与许可](#第三方组件与许可)。
+
 ## 快速开始
 
 前置条件：
@@ -197,7 +200,28 @@ video2motion/             ExMR 推理链
 
 8GB 显存能跑完整条管线，但长视频建议分批处理；如果显卡更好，推理会明显更快。
 
-## 第三方组件
+## 第三方组件与许可
 
-`video2motion/third_party/` 内含 ExMR、GVHMR(hmr4d)、KimodoMotionCorrection 等开源组件，
-各自的 LICENSE 保留在对应目录下。
+本项目把 ExMR 推理链接了进来，所以**整个安装包仅限教育、研究与非营利用途**，
+且不能整体再授权。完整清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，要点：
+
+| 组件 | 许可 | 关键限制 |
+|---|---|---|
+| ExMR（代码 + 权重） | 自定义非商业许可（GVHMR 派生） | 禁止商用；衍生作品必须开源；商用需联系作者 |
+| GVHMR（hmr4d） | 自定义非商业许可（ZJU） | 同上 |
+| SAM 3D Body | SAM License（HF 门控） | 需登录接受条款；发表成果需引用 |
+| Sapiens2（代码 + 权重） | Sapiens2 License（Meta） | 禁用于监控/生物特征识别/深度伪造；分发需附许可全文 |
+| HaMeR | MIT | 保留版权声明；checkpoint 依赖 MANO |
+| Ultralytics YOLOv8 | **AGPL-3.0** | 本地单机使用无影响；若做成对外服务需开源或购买商业授权 |
+| SMPL-X / MANO | 非商业研究许可 | **禁止再分发**，只能各人自行注册下载 |
+| three.js r160 | MIT | 已附带 LICENSE |
+| KimodoMotionCorrection | Apache-2.0 | 保留 LICENSE 与 notices |
+
+由此带来三条硬性要求：
+
+1. **不得用于商业用途** —— 要用请分别联系 ExMR（Leibniz University Hannover）与 GVHMR（ZJU）的作者；
+2. **不要把 SMPL-X / MANO 文件打包进任何分发包** —— 许可只授予注册者本人，本项目只提供下载地址；
+3. **发表论文时按各项目要求引用**（ExMR、GVHMR、Sapiens2、SAM 3D Body、HaMeR）。
+
+其他组件的完整版权声明留在原处：`video2motion/third_party/*/LICENSE`、
+`video2motion/third_party/ExMR/THIRD_PARTY_NOTICES.md`、`video2motion/third_party/ExMR/licenses/`。
