@@ -49,3 +49,6 @@ desktop.ini
 
 .idea/
 .vscode/
+
+# 展示素材采集的中间产物（原始录屏帧、字幕卡片、服务器日志）
+docs/showcase/_work/
