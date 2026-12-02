@@ -1,12 +1,9 @@
-# Video2Motion
+# Video2Motion_Next
 
 上传一段人体动作视频 → 重建 3D 人体动作 → 导出 3ds Max **BIP** 动作文件 + 网页 **3D 预览**。
 
 单机 Windows 服务：Flask 起一个网页，调用内置的 ExMR 推理链做动作重建，
 再用 3ds Max 生成 BIP、用 Blender / 3ds Max 生成网页里的 GLB 预览。
-
-仓库里只有代码（约 85MB）。推理链需要两套 Python runtime（10.5GB）和模型权重（约 12GB），
-这些不进 git，由 `setup.bat` 现场生成/下载。**装好之后完全离线可用。**
 
 > ⚠️ **仅限教育、研究与非营利用途。** 内置的 ExMR / GVHMR 采用非商业许可，SMPL-X、MANO
 > 不得再分发。使用前请先读[第三方组件与许可](#第三方组件与许可)。
@@ -15,8 +12,7 @@
 
 > 以下截图、动图和视频全部来自**真实运行的网页界面**（`Start.bat` 启动后访问
 > <http://127.0.0.1:8000>）：示例视频、3D 动作与 BIP 均取自仓库自带的 `static/demo/`，
-> 预览无需跑 GPU 推理、无需 3ds Max / Blender；界面操作由浏览器自动化真实点击 / 拖拽完成。
-> 采集与编码脚本见 [`docs/showcase/capture_showcase.py`](docs/showcase/capture_showcase.py)。
+> 预览无需跑 GPU 推理、无需 3ds Max / Blender；
 
 ### 主界面
 
@@ -33,8 +29,6 @@
 | 男子舞蹈 | ![示例二：男子舞蹈动作重建](docs/showcase/assets/gif/demo2.gif) | [man_dance_30.bip](static/demo/man_dance_30.bip) |
 | 女子舞蹈 | ![示例三：女子舞蹈动作重建](docs/showcase/assets/gif/demo3.gif) | [women_dance_30.bip](static/demo/women_dance_30.bip) |
 
-> 注：示例一「去年夏天」的 3D 预览目前使用仓库内已有动作文件占位，视频与预览人物不完全一致。
-
 ### 3D 视角旋转
 
 ![鼠标拖拽自由旋转 3D 人体动作预览](docs/showcase/assets/gif/view_rotate.gif)
@@ -46,14 +40,13 @@
 
 ### 功能演示视频
 
-> GitHub 不会在 README 里内嵌播放仓库中的 MP4：`<video>` 标签会被过滤，仓库内路径只显示为链接。
-> 请用下面的 **raw 直链**播放，浏览器会直接打开原生播放器；仓库内链接用于下载源文件。
+> GitHub 不会在 README 里内嵌播放仓库中的 MP4：`<video>` 标签会被过滤，仓库内路径只显示为链接；
+> GitHub raw 链接返回 `application/octet-stream`，点击也只会下载文件。请用下面的 **jsDelivr 播放链接**
+> （返回 `video/mp4` 且支持范围请求，浏览器会打开原生播放器）；仓库内链接用于下载源文件。
 
-- **字幕版（72 秒）**：[直接播放（raw）](https://raw.githubusercontent.com/yijianyouxie/Video2Motion_Next/main/docs/showcase/assets/video/showcase_slides.mp4) · [下载源文件](docs/showcase/assets/video/showcase_slides.mp4)
-- **连续录屏版（73 秒）**：[直接播放（raw）](https://raw.githubusercontent.com/yijianyouxie/Video2Motion_Next/main/docs/showcase/assets/video/showcase_screencast.mp4) · [下载源文件](docs/showcase/assets/video/showcase_screencast.mp4)
+- **字幕版（72 秒）**：[直接播放](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_slides.mp4) · [下载源文件](docs/showcase/assets/video/showcase_slides.mp4)
+- **连续录屏版（73 秒）**：[直接播放](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_screencast.mp4) · [下载源文件](docs/showcase/assets/video/showcase_screencast.mp4)
 
-演示流程：首页 → 示例面板 → 三组视频转动作效果 → 3D 视角切换与自由旋转 → 播放控制 →
-参数配置 → 真实下载 BIP → 深色 / 浅色主题切换。
 
 ### 完整界面与参数说明
 
