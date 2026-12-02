@@ -19,24 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Scope of this license
-
-This MIT license covers only the original source code of this project
-(app.py, exmr_pipeline.py, setup.py, build_runtime.py, the MAXScript files,
-the front-end under templates/ and static/, and the documentation).
-
-It does NOT cover, and does not grant any rights to:
-
-- video2motion/third_party/ (ExMR, GVHMR, KimodoMotionCorrection and their
-  bundled third-party code), which keep their own licenses;
-- any model weights (ExMR, Sapiens2, SAM 3D Body, HaMeR, SMPL-X, MANO, YOLO),
-  which are downloaded separately by the user under their own terms;
-- third-party Python packages installed into the runtimes.
-
-Those components are non-commercial / research-only and are not
-re-licensable by this project. See THIRD_PARTY_NOTICES.md for the full list.
-As a result, the project as a whole may only be used for educational,
-research and non-profit purposes.
