@@ -40,13 +40,9 @@
 
 ### 功能演示视频
 
-> GitHub 不会在 README 里内嵌播放仓库中的 MP4：`<video>` 标签会被过滤，仓库内路径只显示为链接；
-> GitHub raw 链接返回 `application/octet-stream`，点击也只会下载文件。请用下面的 **jsDelivr 播放链接**
-> （返回 `video/mp4` 且支持范围请求，浏览器会打开原生播放器）；仓库内链接用于下载源文件。
+[![功能演示视频封面](docs/showcase/assets/screens/01_home.png)](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_demo.mp4)
 
-- **字幕版（72 秒）**：[直接播放](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_slides.mp4) · [下载源文件](docs/showcase/assets/video/showcase_slides.mp4)
-- **连续录屏版（73 秒）**：[直接播放](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_screencast.mp4) · [下载源文件](docs/showcase/assets/video/showcase_screencast.mp4)
-
+[观看完整演示视频（60 秒）](https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_demo.mp4) · [下载视频源文件](docs/showcase/assets/video/showcase_demo.mp4)
 
 ### 完整界面与参数说明
 
