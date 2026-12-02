@@ -200,6 +200,15 @@ video2motion/             ExMR 推理链
 
 8GB 显存能跑完整条管线，但长视频建议分批处理；如果显卡更好，推理会明显更快。
 
+## 许可证
+
+本项目自有代码（`app.py`、`exmr_pipeline.py`、`setup.py`、`build_runtime.py`、`*.ms`、
+前端等）采用 [MIT 许可](LICENSE)。
+
+但 MIT **只覆盖自有代码**：`video2motion/third_party/` 下的 ExMR / GVHMR 等按各自许可，
+模型权重由使用者另行下载并按原许可使用。它们是非商业 / 研究用途许可，**本项目无权再授权**，
+所以整个安装包对外只能是「教育、研究、非营利用途」。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 ## 第三方组件与许可
 
 本项目把 ExMR 推理链接了进来，所以**整个安装包仅限教育、研究与非营利用途**，
