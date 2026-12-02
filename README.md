@@ -45,7 +45,7 @@ Start.bat
 | 内容 | 体积 | 怎么得到 |
 |---|---|---|
 | 代码（本仓库） | 69 MB | `git clone` |
-| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | **随发布包提供**。它们由一组固定版本的 wheel 构建（torch 2.7.1+cu128 / 2.8.0+cu128 等），解压到项目根目录即可 |
+| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat --build-runtime` 现场构建（按下表说明，下载 7.6GB）；也可直接用发布包里的预构建版本 |
 | 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat --download` 自动下载并校验 |
 | SAM 3D Body（`model.ckpt`、`model_config.yaml`、`assets/mhr_model.pt`） | ~2.8 GB | 在 [sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) 接受条款后下载 |
 | SMPL-X Neutral、MANO Right | ~110 MB | 在 [SMPL-X](https://smpl-x.is.tue.mpg.de/) / [MANO](https://mano.is.tue.mpg.de/) 注册后下载 |
@@ -63,12 +63,28 @@ video2motion/models/body_models/mano/MANO_RIGHT.pkl
 每个权重旁边会生成 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
 如果是手工拷进来的，要保留文件时间戳（`robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
 
+### 不想用发布包里的 runtime？
+
+项目根目录的 `runtime-lock.json` 记录了每套 runtime 的确切构成：Python 版本
+（shared 用 3.10.22、exmr 用 3.12.10）和 182 个 wheel 的文件名、URL、sha256。
+`setup.bat --build-runtime` 会：
+
+1. 用 [uv](https://github.com/astral-sh/uv) 装好对应版本的独立 Python（缺 uv 时自动下载）；
+2. 把 Python 复制成 `video2motion/runtime` / `runtime_exmr`；
+3. 按锁文件逐个下载 wheel（存在 `.tools/wheels`，可断点续跑）、校验 sha256，
+   用 `--no-deps` 装进去；
+4. 跑 `worker_boot.py --runtime-check` 自检。
+
+下载 7.6GB、占地 10.5GB，按带宽可能要几十分钟到几小时。构建失败不会影响已存在的
+`video2motion/`，可以反复重试。单独重建某一套：`python build_runtime.py --group shared`。
+
 ### 其他命令
 
 | 命令 | 作用 |
 |---|---|
 | `setup.bat` | 建 `.venv` + 装依赖 + 自检 + 生成 `config.py` |
 | `setup.bat --venv-only` | 只建 `.venv` 并装依赖（`Start.bat` 首次启动自动用） |
+| `setup.bat --build-runtime` | 按 `runtime-lock.json` 重建两套推理 runtime（7.6GB 下载，10.5GB 落地） |
 | `setup.bat --download` | 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256 校验） |
 | `setup.bat --check` | 只自检：依赖、两套推理 runtime、关键模型 |
 | `setup.bat --clean` | 删除运行产物（`tasks/`、`logs/`、临时参数文件） |

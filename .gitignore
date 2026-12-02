@@ -4,6 +4,9 @@ config.py
 # 本机 Python 环境（setup.bat 自动创建）
 .venv/
 
+# build_runtime.py 的下载缓存（uv / Python / wheel，可达数 GB）
+.tools/
+
 # ExMR 推理链与模型权重（约 22GB，随安装包分发，不放进 git）
 /video2motion/
 

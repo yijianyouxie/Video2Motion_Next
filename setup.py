@@ -12,6 +12,7 @@ ExMR 推理链位于 video2motion/（两套 Python runtime + 模型权重）。
   python setup.py              # 完整搭建
   python setup.py --venv-only  # 只建 .venv 并装依赖（Start.bat 首次启动自动用）
   python setup.py --download   # 下载可公开获取的模型权重（约 9.4GB，断点续传 + sha256）
+  python setup.py --build-runtime  # 按 runtime-lock.json 重建两套推理 runtime（7.6GB 下载）
   python setup.py --check      # 只自检，不安装任何东西
   python setup.py --clean      # 删除运行产物（tasks/logs/临时参数文件）
 """
@@ -296,11 +297,15 @@ def main() -> int:
     ap.add_argument('--check', action='store_true', help='只自检')
     ap.add_argument('--clean', action='store_true', help='删除运行产物')
     ap.add_argument('--download', action='store_true', help='下载可公开获取的模型权重')
+    ap.add_argument('--build-runtime', action='store_true', help='按 runtime-lock.json 重建推理 runtime')
     args = ap.parse_args()
 
     say(f'Video2Motion setup  ({BASE})')
     if args.clean:
         return clean()
+    if args.build_runtime:
+        python = str(venv_python()) if venv_python().exists() else sys.executable
+        return subprocess.run([python, str(BASE / 'build_runtime.py')]).returncode
     if args.download:
         return 0 if download_weights() else 1
     if args.check:
