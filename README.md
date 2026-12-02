@@ -46,13 +46,11 @@
 
 ### 功能演示视频
 
-- **字幕版（72 秒）**：[在线观看 / 下载](docs/showcase/assets/video/showcase_slides.mp4)
+> GitHub 不会在 README 里内嵌播放仓库中的 MP4：`<video>` 标签会被过滤，仓库内路径只显示为链接。
+> 请用下面的 **raw 直链**播放，浏览器会直接打开原生播放器；仓库内链接用于下载源文件。
 
-  <video src="docs/showcase/assets/video/showcase_slides.mp4" width="720" controls></video>
-
-- **连续录屏版（73 秒）**：[在线观看 / 下载](docs/showcase/assets/video/showcase_screencast.mp4)
-
-  <video src="docs/showcase/assets/video/showcase_screencast.mp4" width="720" controls></video>
+- **字幕版（72 秒）**：[直接播放（raw）](https://raw.githubusercontent.com/yijianyouxie/Video2Motion_Next/main/docs/showcase/assets/video/showcase_slides.mp4) · [下载源文件](docs/showcase/assets/video/showcase_slides.mp4)
+- **连续录屏版（73 秒）**：[直接播放（raw）](https://raw.githubusercontent.com/yijianyouxie/Video2Motion_Next/main/docs/showcase/assets/video/showcase_screencast.mp4) · [下载源文件](docs/showcase/assets/video/showcase_screencast.mp4)
 
 演示流程：首页 → 示例面板 → 三组视频转动作效果 → 3D 视角切换与自由旋转 → 播放控制 →
 参数配置 → 真实下载 BIP → 深色 / 浅色主题切换。
