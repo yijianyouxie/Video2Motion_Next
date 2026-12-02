@@ -449,13 +449,21 @@ def encode() -> None:
         ch = max(16, int(r["h"] * scale) // 2 * 2)
         cx = max(0, int(r["x"] * scale) // 2 * 2)
         cy = max(0, int(r["y"] * scale) // 2 * 2)
-        vf = (f"crop={cw}:{ch}:{cx}:{cy},scale=960:-1:flags=lanczos,fps=10,"
-              "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse")
-        run_ffmpeg([
-            "-i", str(screencast), "-ss", f"{ss:.3f}", "-t", f"{dur:.3f}",
-            "-vf", vf, "-loop", "0", str(GIFS / f"{prefix}.gif"),
-        ])
-        log(f"GIF 已生成: {prefix}.gif（{dur:.1f} 秒）")
+        if prefix == "view_rotate":
+            # GitHub 对 GIF 的渲染上限是 10 MB，控制到约 5 MB。
+            # 输入寻址（-ss 放在 -i 前）让滤镜时间戳从 0 开始，避免 trim 丢帧。
+            vf = (f"crop={cw}:{ch}:{cx}:{cy},fps=8,"
+                  "scale=640:-1:flags=lanczos,split[s0][s1];"
+                  "[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a")
+            cmd = ["-ss", f"{ss:.3f}", "-i", str(screencast), "-t", "5",
+                   "-vf", vf, "-loop", "0", str(GIFS / f"{prefix}.gif")]
+        else:
+            vf = (f"crop={cw}:{ch}:{cx}:{cy},scale=960:-1:flags=lanczos,fps=10,"
+                  "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse")
+            cmd = ["-i", str(screencast), "-ss", f"{ss:.3f}", "-t", f"{dur:.3f}",
+                   "-vf", vf, "-loop", "0", str(GIFS / f"{prefix}.gif")]
+        run_ffmpeg(cmd)
+        log(f"GIF 已生成: {prefix}.gif")
 
 
 def main() -> None:
