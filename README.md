@@ -15,37 +15,38 @@
 - Windows 10/11，NVIDIA 显卡（8GB 显存可跑，建议 12GB+）
 - Python 3.10+（装的时候勾上 *Add python.exe to PATH*）
 - 磁盘预留 30GB（两套 runtime 10.5GB + 权重 12GB + 运行缓存）
-- Blender 2.90.1 + `smpl_blender_addon`（「预览模型=默认」时用）
-- Autodesk 3ds Max 2016（BIP 导出、「预览模型=男/女」时用）
+- **Autodesk 3ds Max 2016 或更高**（必装。BIP 导出只能靠它，「预览模型=男/女」也依赖它）
+- **Blender 2.90.1 + `smpl_blender_addon`**（3D 预览必装。默认和男/女两种预览都要用 Blender
+  做最后的 GLB 转换——男/女是 3ds Max 导 FBX、再由 Blender 转 GLB。只导出 BIP、
+  不需要网页预览时才可以不装）
 
 ```bat
 REM 1) 取代码
 git clone https://github.com/yijianyouxie/Video2Motion_Next.git
 cd Video2Motion_Next
 
-REM 2) 网页服务环境：flask / numpy / av / torch 装进项目内 .venv
+REM 2) 一条命令搭好：网页环境 + ffmpeg + 两套 runtime + 公开权重 + 自检
 setup.bat
 
-REM 3) 重建两套推理 runtime（下载 7.6GB，落地 10.5GB）
-setup.bat --build-runtime
+REM 3) 按下一节手动补 5 个受许可限制的文件
 
-REM 4) 下载可公开获取的模型权重（约 9.4GB，自动校验 sha256）
-setup.bat --download
-
-REM 5) 下载 ffmpeg / ffprobe（约 114MB）
-setup.bat --fetch-tools
-
-REM 6) 按提示手动补受许可限制的文件（见下表）
-
-REM 7) 自检 + 启动
-setup.bat --check
+REM 4) 启动
 Start.bat
 ```
 
 浏览器会自动打开 <http://127.0.0.1:8000>。之后每次只需双击 `Start.bat`。
 
-第 3、4 步合计要下载 17GB，按带宽可能要几十分钟到几小时；加上第 5 步的 ffmpeg，
-总计约 17.1GB。每一步都支持中断续跑，失败重跑不会重复下载。
+`setup.bat` 依次做四件事，已经完成的会自动跳过：
+
+| 步骤 | 内容 | 下载量 |
+|---|---|---|
+| 1 | 建 `.venv`，装 flask / numpy / av / torch | ~250 MB |
+| 2 | 下载 ffmpeg / ffprobe 到 `video2motion/tools/bin` | ~114 MB |
+| 3 | 按 `runtime-lock.json` 重建两套推理 runtime | ~7.6 GB |
+| 4 | 下载可公开获取的模型权重（sha256 校验） | ~9.4 GB |
+
+合计约 17GB，按带宽可能要几十分钟到几小时。每一步都支持中断续跑，重跑不会重复下载；
+断电或断网恢复后再执行一次 `setup.bat` 即可。
 
 ## 安装要准备哪些东西
 
@@ -54,30 +55,33 @@ Start.bat
 | 内容 | 体积 | 怎么得到 |
 |---|---|---|
 | 代码（本仓库，含 `video2motion/mocap`、`third_party`） | ~85 MB | `git clone` |
-| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat --build-runtime` 自动构建 |
-| 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat --download` 自动下载并校验 |
-| SAM 3D Body（`model.ckpt`、`model_config.yaml`、`assets/mhr_model.pt`） | ~2.8 GB | 在 [sam-3d-body-dinov3](https://huggingface.co/facebook/sam-3d-body-dinov3) 接受条款后下载 |
-| SMPL-X Neutral、MANO Right | ~110 MB | 在 [SMPL-X](https://smpl-x.is.tue.mpg.de/) / [MANO](https://mano.is.tue.mpg.de/) 注册后下载 |
-| ffmpeg / ffprobe | ~280 MB | `setup.bat --fetch-tools` 自动下载（约 114MB 压缩包）；已有则放 `video2motion/tools/bin/` 或加入 PATH |
+| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat` 自动构建 |
+| 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat` 自动下载并校验 |
+| ffmpeg / ffprobe | ~280 MB | `setup.bat` 自动下载；已有则放 `video2motion/tools/bin/` 或加入 PATH |
 
-手动文件的落位（路径与文件名不要改）：
+### 需要自己注册 / 接受条款的 5 个文件
 
-```
-video2motion/models/flowhmr/sam/model.ckpt
-video2motion/models/flowhmr/sam/model_config.yaml
-video2motion/models/flowhmr/sam/assets/mhr_model.pt
-video2motion/models/body_models/smplx/SMPLX_NEUTRAL.npz
-video2motion/models/body_models/mano/MANO_RIGHT.pkl
-```
+下面三个来源都要求账号和许可协议，脚本不能代下。**按下表的"具体选哪个"挑**，
+这些站点同一个页面上有很多相似型号，选错会加载失败。
 
-每个权重旁边会生成 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
-手工拷进来的必须保留文件时间戳（`robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
+| 目标位置（相对 `video2motion/models/`） | 页面 | 具体下哪个 |
+|---|---|---|
+| `flowhmr/sam/model.ckpt` | <https://huggingface.co/facebook/sam-3d-body-dinov3> | 登录并接受仓库条款，在 **Files and versions** 页下载根目录的 `model.ckpt`（约 2.1GB） |
+| `flowhmr/sam/model_config.yaml` | 同上 | 同一页的 `model_config.yaml`（约 1.5KB） |
+| `flowhmr/sam/assets/mhr_model.pt` | 同上 | 同一页 `assets/` 目录下的 `mhr_model.pt`（约 696MB） |
+| `body_models/smplx/SMPLX_NEUTRAL.npz` | <https://smpl-x.is.tue.mpg.de/download.php> | 注册并登录 → **SMPL-X Model** 区选 **"Download SMPL-X v1.1 (NPZ+PKL, 830 MB)"** → 下 `models_smplx_v1_1.zip` → 解压取 `models/smplx/SMPLX_NEUTRAL.npz`。**不要**选 pkl、VPoser、SMPL-X 2020、Julia、male/female、removed-head-bun 变体 |
+| `body_models/mano/MANO_RIGHT.pkl` | <https://mano.is.tue.mpg.de/download.php> | 注册并登录 → **Models & Code → Models & Code** → 下 `mano_v1_2.zip` → 解压取 `mano_v1_2/models/MANO_RIGHT.pkl`。**不要**选 SMPL+H 或 `MANO_LEFT.pkl` |
+
+放好之后跑 `setup.bat --check`，这 5 个位置都会显示 OK。
+
+每个权重旁边会有 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
+手工拷进来的必须保留文件时间戳（用 `robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
 
 ## runtime 是怎么构建的
 
 项目根目录的 `runtime-lock.json` 钉死了每套 runtime 的构成：Python 版本
 （shared 用 3.10.22、exmr 用 3.12.10）和 182 个 wheel 的文件名、URL、sha256。
-`setup.bat --build-runtime` 会：
+`setup.bat` 的第 3 步会：
 
 1. 用 [uv](https://github.com/astral-sh/uv) 装好对应版本的独立 Python（本机缺 uv 时自动下载）；
 2. 把 Python 复制成 `video2motion/runtime` / `runtime_exmr`；
@@ -92,7 +96,7 @@ video2motion/models/body_models/mano/MANO_RIGHT.pkl
 
 | 命令 | 作用 |
 |---|---|
-| `setup.bat` | 建 `.venv` + 装依赖 + 自检 + 生成 `config.py` |
+| `setup.bat` | **一条命令搭好**：网页环境 + ffmpeg + 两套 runtime + 公开权重 + 自检（已完成的跳过） |
 | `setup.bat --venv-only` | 只建 `.venv` 并装依赖（`Start.bat` 首次启动自动用） |
 | `setup.bat --build-runtime` | 重建两套推理 runtime（7.6GB 下载，10.5GB 落地） |
 | `setup.bat --fetch-tools` | 下载 ffmpeg / ffprobe 到 `video2motion/tools/bin/`（约 114MB，sha256 校验） |

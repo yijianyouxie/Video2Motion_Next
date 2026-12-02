@@ -1,12 +1,13 @@
 r"""一键搭建 Video2Motion 的运行环境。
 
-ExMR 推理链位于 video2motion/（两套 Python runtime + 模型权重）。
-本脚本负责服务端环境、模型下载与自检：
+不带参数运行时一步做完四件事（已完成的会跳过）：
 
-  1. 建 .venv 并安装 requirements.txt（flask / numpy / av / torch）
-  2. --download：按固定 URL + sha256 下载可公开获取的权重
-  3. 校验 video2motion/ 的 runtime 与模型是否齐全
-  4. 没有 config.py 时从 config.example.py 生成
+  1. 网页环境：建 .venv 并安装 requirements.txt（flask / numpy / av / torch）
+  2. ffmpeg / ffprobe：下载到 video2motion/tools/bin（约 114MB）
+  3. 推理 runtime：按 runtime-lock.json 重建两套 Python 环境（约 10.5GB）
+  4. 模型权重：按固定 URL + sha256 下载可公开获取的权重（约 9.4GB）
+
+随后做一次自检，并生成 config.py。需要许可协议 / 登录的文件只打印指引。
 
 用法：
   python setup.py              # 完整搭建
@@ -384,6 +385,11 @@ def ensure_config() -> None:
     say('[config] 已生成 config.py（Blender / 3ds Max 路径按需修改）')
 
 
+def runtime_ready() -> bool:
+    return all((VIDEO2MOTION / rel).exists()
+               for rel in ('runtime/python.exe', 'runtime_exmr/python.exe'))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Video2Motion 一键搭建')
     ap.add_argument('--venv-only', action='store_true', help='只建 .venv 并装依赖')
@@ -407,20 +413,40 @@ def main() -> int:
     if args.check:
         return 0 if check_install() else 1
 
+    say('')
+    say('== [1/4] 网页环境：.venv + flask / numpy / av / torch ==')
     if not build_venv():
         return 1
     ensure_config()
     if args.venv_only:
         return 0
+
+    say('')
+    say('== [2/4] ffmpeg / ffprobe ==')
     fetch_tools()
 
+    say('')
+    say('== [3/4] 推理 runtime：Python 3.10 + 3.12，约 10.5GB ==')
+    if runtime_ready():
+        say('[skip] runtime 已就绪')
+    else:
+        python = str(venv_python()) if venv_python().exists() else sys.executable
+        rc = subprocess.run([python, str(BASE / 'build_runtime.py')]).returncode
+        if rc != 0:
+            say('[WARN] runtime 未构建完成，重跑 setup.bat 会从中断处继续')
+
+    say('')
+    say('== [4/4] 模型权重 ==')
+    download_weights()
+
+    say('')
     if not check_install():
         say('')
         say('[WARN] 自检未全部通过，服务可能无法生成动作。')
         return 1
     say('')
     say('搭建完成。下一步：双击 Start.bat（或运行 .venv\\Scripts\\python.exe app.py）')
-    say('注意：BIP 导出与角色 GLB 预览还需要本机安装 3ds Max 2016，并在 config.py 里填对路径。')
+    say('提示：BIP 导出需要 3ds Max，3D 预览需要 Blender，两者都要在 config.py 里填对路径。')
     return 0
 
 
