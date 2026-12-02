@@ -28,7 +28,7 @@ cd Video2Motion_Next
 REM 2) 一条命令搭好：网页环境 + ffmpeg + 两套 runtime + 公开权重 + 自检
 setup.bat
 
-REM 3) 按下一节手动补 5 个受许可限制的文件
+REM 3) 手动补 5 个受许可限制的文件（见下）
 
 REM 4) 启动
 Start.bat
@@ -48,20 +48,9 @@ Start.bat
 合计约 17GB，按带宽可能要几十分钟到几小时。每一步都支持中断续跑，重跑不会重复下载；
 断电或断网恢复后再执行一次 `setup.bat` 即可。
 
-## 安装要准备哪些东西
+### setup.bat 跑完后：手动补 5 个文件
 
-`video2motion/` 是推理链的落脚点，其中只有代码随仓库分发：
-
-| 内容 | 体积 | 怎么得到 |
-|---|---|---|
-| 代码（本仓库，含 `video2motion/mocap`、`third_party`） | ~85 MB | `git clone` |
-| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat` 自动构建 |
-| 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat` 自动下载并校验 |
-| ffmpeg / ffprobe | ~280 MB | `setup.bat` 自动下载；已有则放 `video2motion/tools/bin/` 或加入 PATH |
-
-### 需要自己注册 / 接受条款的 5 个文件
-
-下面三个来源都要求账号和许可协议，脚本不能代下。**按下表的"具体选哪个"挑**，
+这三个来源要求账号和许可协议，脚本不能代下。**按下表的"具体选哪个"挑**，
 这些站点同一个页面上有很多相似型号，选错会加载失败。
 
 | 目标位置（相对 `video2motion/models/`） | 页面 | 具体下哪个 |
@@ -76,6 +65,17 @@ Start.bat
 
 每个权重旁边会有 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
 手工拷进来的必须保留文件时间戳（用 `robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
+
+## 安装要准备哪些东西
+
+`video2motion/` 是推理链的落脚点，其中只有代码随仓库分发：
+
+| 内容 | 体积 | 怎么得到 |
+|---|---|---|
+| 代码（本仓库，含 `video2motion/mocap`、`third_party`） | ~85 MB | `git clone` |
+| `video2motion/runtime`、`runtime_exmr` | 10.5 GB | `setup.bat` 自动构建 |
+| 模型权重：ExMR、Sapiens2-1B、HaMeR、YOLO | ~9.4 GB | `setup.bat` 自动下载并校验 |
+| ffmpeg / ffprobe | ~280 MB | `setup.bat` 自动下载；已有则放 `video2motion/tools/bin/` 或加入 PATH |
 
 ## runtime 是怎么构建的
 
