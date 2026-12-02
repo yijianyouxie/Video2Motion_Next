@@ -40,7 +40,7 @@
 
 ### 功能演示视频
 
-<video controls width="100%" src="https://raw.githubusercontent.com/yijianyouxie/Video2Motion_Next/main/docs/showcase/assets/video/showcase_demo.mp4"></video>
+https://cdn.jsdelivr.net/gh/yijianyouxie/Video2Motion_Next@main/docs/showcase/assets/video/showcase_demo.mp4
 
 [下载视频源文件](docs/showcase/assets/video/showcase_demo.mp4)
 
