@@ -7,6 +7,7 @@ import uuid
 import hashlib
 import subprocess
 import threading
+import webbrowser
 import queue
 import time
 import shutil
@@ -15,11 +16,12 @@ from pathlib import Path
 from flask import Flask, request, jsonify, render_template, send_from_directory
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024 * 1024  # 单文件上传上限 2GB
 
 # === Configuration ===
 BASE_DIR = Path(__file__).parent.absolute()
 
-# 读取本机 config.py（不入库，每台机器各一份）。缺失/异常时用默认值（原机器路径）兜底。
+# 读取本机 config.py（不入库，每台机器各一份）。缺失/异常时用自动探测结果兜底。
 # config.py 内只需大写字符串常量，如 VIDEO2MOTION = r'...'。
 _CONFIG = {}
 if (BASE_DIR / 'config.py').exists():
@@ -38,13 +40,36 @@ def _cfg(name, default):
         val = os.environ.get(name)
     return val if val not in (None, '') else default
 
+def _first_existing(paths):
+    for p in paths:
+        if p and Path(p).is_file():
+            return str(p)
+    return ''
+
+def _detect_blender():
+    candidates = []
+    if shutil.which('blender'):
+        candidates.append(shutil.which('blender'))
+    for base in ('C:/Program Files/Blender Foundation', 'C:/Program Files (x86)/Blender Foundation'):
+        candidates += sorted(str(p) for p in Path(base).glob('*/blender.exe'))
+    return _first_existing(candidates)
+
+def _detect_max():
+    candidates = []
+    if shutil.which('3dsmax'):
+        candidates.append(shutil.which('3dsmax'))
+    for base in ('C:/Program Files/Autodesk', 'C:/Program Files (x86)/Autodesk'):
+        candidates += sorted(str(p) for p in Path(base).glob('3ds Max */3dsmax.exe'))
+    return _first_existing(candidates)
+
 TASKS_DIR = Path(_cfg('TASKS_DIR', BASE_DIR / 'tasks'))
-BLENDER_EXE = _cfg('BLENDER_EXE', '')   # 必填：config.py 里给绝对路径
+# config.py > 环境变量 > 自动探测常见安装路径；探测不到留空，启动时给出提示
+BLENDER_EXE = _cfg('BLENDER_EXE', '') or _detect_blender()
 BLENDER_GLB_SCRIPT = str(BASE_DIR / 'blender_export_glb.py')
 FBX_TO_GLB_SCRIPT = str(BASE_DIR / 'fbx_to_glb.py')
 BLENDER_TIMEOUT = 600
 # 3ds Max → BIP 导出
-MAX_EXE = _cfg('MAX_EXE', r'C:\Program Files\Autodesk\3ds Max 2016\3dsmax.exe')
+MAX_EXE = _cfg('MAX_EXE', '') or _detect_max()
 MAX_SCRIPT = (BASE_DIR / 'bvh_to_bip.ms').as_posix()  # 正斜杠, Max 更兼容
 MAX_PARAMS = BASE_DIR / 'bvh_to_bip_params.txt'
 MAX_RESULT = BASE_DIR / 'bvh_to_bip_result.txt'
@@ -889,12 +914,20 @@ if __name__ == '__main__':
     print(f"  Project dir: {BASE_DIR}")
     print(f"  Tasks dir:   {TASKS_DIR}")
     print(f"  Video2Motion: {VIDEO2MOTION}")
-    print(f"  Blender:     {BLENDER_EXE}")
+    print(f"  Blender:     {BLENDER_EXE or '(未找到)'}")
     print(f"  Web URL:     http://127.0.0.1:{port}")
+    if not BLENDER_EXE:
+        print("  [提示] 未找到 Blender：默认预览模型（Blender SMPL GLB）不可用。")
+        print("         请在 config.py 设置 BLENDER_EXE = r'<blender.exe 完整路径>'")
+    if not MAX_EXE:
+        print("  [提示] 未找到 3ds Max：BIP 导出与男/女预览不可用。")
+        print("         请在 config.py 设置 MAX_EXE = r'<3dsmax.exe 完整路径>'")
     print(f"{'='*60}\n")
 
+    # 端口就绪后自动打开浏览器，避免首次启动看到“无法连接”页
+    threading.Timer(1.5, lambda: webbrowser.open(f'http://127.0.0.1:{port}')).start()
     try:
-        app.run(host='0.0.0.0', port=port, debug=False)
+        app.run(host='127.0.0.1', port=port, debug=False)
     except KeyboardInterrupt:
         print("\n[service] 收到 Ctrl+C，正常停止（不触发自动重启）...")
         sys.exit(0)

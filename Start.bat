@@ -54,7 +54,7 @@ set "VIDEO2MOTION=%~dp0video2motion"
 if not exist "!VIDEO2MOTION!\worker_boot.py" (
     echo.
     echo [ERROR] video2motion is missing: !VIDEO2MOTION!
-    echo         This folder ships with the package (ExMR runtimes + weights).
+    echo         This folder ships with the package - ExMR runtimes + weights
     echo         Re-download / re-extract the whole package, then run Start.bat again.
     echo.
     pause
@@ -75,7 +75,6 @@ set COOLDOWN=10
 if exist "%COUNT_FILE%" del "%COUNT_FILE%"
 if exist "%REASON_FILE%" del "%REASON_FILE%"
 
-start "" "http://127.0.0.1:8000"
 
 :loop
 "%VENV_PY%" app.py
