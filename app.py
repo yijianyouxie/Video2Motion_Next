@@ -587,6 +587,17 @@ def api_version():
     })
 
 
+@app.route('/api/software-status')
+def api_software_status():
+    """Blender / 3ds Max 是否已安装并配置，供 3D 预览区给出提示。"""
+    def ready(path):
+        return bool(path) and Path(path).is_file()
+    return jsonify({
+        'blender': {'ok': ready(BLENDER_EXE), 'path': BLENDER_EXE or ''},
+        'max': {'ok': ready(MAX_EXE), 'path': MAX_EXE or ''},
+    })
+
+
 def _safe_video_stem(name):
     """把上传文件的原名清洗成可用作文件/工程名前缀的短标签。
 
@@ -914,14 +925,19 @@ if __name__ == '__main__':
     print(f"  Project dir: {BASE_DIR}")
     print(f"  Tasks dir:   {TASKS_DIR}")
     print(f"  Video2Motion: {VIDEO2MOTION}")
+    blender_ok = bool(BLENDER_EXE) and Path(BLENDER_EXE).is_file()
+    max_ok = bool(MAX_EXE) and Path(MAX_EXE).is_file()
     print(f"  Blender:     {BLENDER_EXE or '(未找到)'}")
+    print(f"  3ds Max:     {MAX_EXE or '(未找到)'}")
     print(f"  Web URL:     http://127.0.0.1:{port}")
-    if not BLENDER_EXE:
-        print("  [提示] 未找到 Blender：默认预览模型（Blender SMPL GLB）不可用。")
-        print("         请在 config.py 设置 BLENDER_EXE = r'<blender.exe 完整路径>'")
-    if not MAX_EXE:
-        print("  [提示] 未找到 3ds Max：BIP 导出与男/女预览不可用。")
-        print("         请在 config.py 设置 MAX_EXE = r'<3dsmax.exe 完整路径>'")
+    if not blender_ok:
+        print("  [提示] 未找到 Blender：默认模型的 3D 预览不可用。")
+        print("         下载：https://www.blender.org/download/ （另需 smpl_blender_addon）")
+        print("         安装后在 config.py 设置 BLENDER_EXE；详见 README「配置 Blender / 3ds Max 可执行文件路径」")
+    if not max_ok:
+        print("  [提示] 未找到 3ds Max：BIP 导出与「男/女」预览不可用。")
+        print("         获取：https://www.autodesk.com/products/3ds-max/overview")
+        print("         安装后在 config.py 设置 MAX_EXE；详见 README「配置 Blender / 3ds Max 可执行文件路径」")
     print(f"{'='*60}\n")
 
     # 登记用户手动放到位的模型（校验 sha256 后补 receipt），避免只用 Web UI

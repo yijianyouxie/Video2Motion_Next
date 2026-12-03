@@ -479,6 +479,24 @@ body {
     padding: 12px;
 }
 .viewer-overlay.error { background: var(--overlay-error-bg); color: var(--danger); }
+/* 软件缺失提示：预览区顶部红字条幅，始终可见，不遮挡中央预览/错误 */
+.viewer-software-hint {
+    inset: 0 0 auto 0;
+    z-index: 15;
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.6;
+    padding: 10px 18px;
+}
+.viewer-software-hint .hint-title { font-weight: 700; font-size: 15px; }
+.viewer-software-hint .hint-row { font-size: 13px; }
+.viewer-software-hint a { color: var(--accent-text); text-decoration: underline; }
+.viewer-software-hint code {
+    background: var(--accent-soft);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 12px;
+}
 
 /* 操作提示：预览窗右下角，播放条上方 */
 .viewer-tip {
@@ -875,6 +893,7 @@ body {
                     <div id="viewerLoading" class="viewer-overlay" style="display:none">正在加载 3D 模型...</div>
                     <div id="viewerError" class="viewer-overlay error" style="display:none"></div>
                     <div id="viewerIdleHint" class="viewer-overlay">生成动作或选择左下示例后，在此查看 3D 动作</div>
+                    <div id="viewerSoftwareHint" class="viewer-overlay error viewer-software-hint" style="display:none"></div>
                     <div class="viewer-tip">拖拽旋转 · 右键平移 · 滚轮缩放 · 底部控制条播放 / 逐帧</div>
                     <div class="viewer-views viewer-float">
                         <button data-view="front">正面</button>
@@ -1684,6 +1703,37 @@ document.getElementById('viewerSpeed').addEventListener('change',
             badge.title = tip.length ? tip.join('\n') : '管线版本';
         })
         .catch(() => { badge.textContent = '版本未知'; });
+})();
+
+// 预览区红字提示：Blender / 3ds Max 未安装或未在 config.py 配置时引导下载
+(function () {
+    const hint = document.getElementById('viewerSoftwareHint');
+    if (!hint) return;
+    fetch('/api/software-status')
+        .then(resp => resp.ok ? resp.json() : Promise.reject())
+        .then(info => {
+            const missBlender = !info.blender || !info.blender.ok;
+            const missMax = !info.max || !info.max.ok;
+            if (!missBlender && !missMax) return;
+            const names = [], rows = [], links = [];
+            if (missBlender) {
+                names.push('Blender');
+                rows.push('<div class="hint-row">• 默认模型的 3D 预览需要 Blender 2.90.1+（含 smpl_blender_addon）</div>');
+                links.push('<a href="https://www.blender.org/download/" target="_blank" rel="noopener">下载 Blender</a>');
+            }
+            if (missMax) {
+                names.push('3ds Max');
+                rows.push('<div class="hint-row">• BIP 导出与「男/女」预览需要 3ds Max 2016+</div>');
+                links.push('<a href="https://www.autodesk.com/products/3ds-max/overview" target="_blank" rel="noopener">了解 / 获取 3ds Max</a>');
+            }
+            hint.innerHTML =
+                '<div class="hint-title">⚠ 未检测到 ' + names.join(' 和 ') + '，3D 预览 / BIP 导出不可用</div>'
+                + rows.join('')
+                + '<div class="hint-row">安装后在 <code>config.py</code> 填写路径并重启 Start.bat；详见 README「配置 Blender / 3ds Max 可执行文件路径」</div>'
+                + '<div class="hint-row">' + links.join('　') + '</div>';
+            hint.style.display = '';
+        })
+        .catch(() => {});
 })();
 </script>
 
