@@ -924,6 +924,15 @@ if __name__ == '__main__':
         print("         请在 config.py 设置 MAX_EXE = r'<3dsmax.exe 完整路径>'")
     print(f"{'='*60}\n")
 
+    # 登记用户手动放到位的模型（校验 sha256 后补 receipt），避免只用 Web UI
+    # 而无法操作 Model Manager 时，模型文件已在正确位置却仍被判为未就绪。
+    try:
+        sys.path.insert(0, str(VIDEO2MOTION))
+        from mocap.models import register_manual_files
+        register_manual_files(emit=print)
+    except Exception as e:
+        print(f"[models] 自动登记模型时跳过: {e}")
+
     # 端口就绪后自动打开浏览器，避免首次启动看到“无法连接”页
     threading.Timer(1.5, lambda: webbrowser.open(f'http://127.0.0.1:{port}')).start()
     try:

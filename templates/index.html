@@ -308,6 +308,9 @@ body {
 .progress-area.show { display: flex; }
 .progress-area.error { background: var(--danger); }
 .progress-elapsed { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
+/* 错误态：错误文案独占一行并可换行，避免长文案被截断 */
+.progress-area.error .progress-elapsed { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.progress-area.error .progress-bar-outer { display: none; }
 .progress-bar-outer {
     position: relative;
     flex: 1;
@@ -1396,6 +1399,8 @@ function showError(message) {
     stopElapsedTimer();
     const area = document.getElementById('progressArea');
     area.classList.add('show', 'error');
+    // 错误文案只显示一处：清空进度条内的 message，避免与下面的 elapsed 重叠
+    document.getElementById('progressMessage').textContent = '';
     document.getElementById('progressElapsed').textContent = message;
     document.getElementById('progressPercent').textContent = '失败';
     setUILocked(false);
