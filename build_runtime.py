@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -28,6 +29,12 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 LOCK = BASE / 'runtime-lock.json'
 TOOLS = BASE / '.tools'
+
+# 国内网络下大 wheel 单连接慢且易超时，用多路并行分块下载
+PARALLEL_MIN_BYTES = 100 * 1024 * 1024   # 超过 100MB 才启用多线程
+DOWNLOAD_CHUNKS = 8
+CHUNK_TIMEOUT = 30
+CHUNK_RETRIES = 3
 
 
 def say(msg: str = '') -> None:
@@ -157,11 +164,132 @@ def is_cn_network() -> bool:
 
 
 def mirror_wheel_url(url: str) -> str:
-    """国内网络下 files.pythonhosted.org 换清华镜像（路径结构完全一致）。"""
-    if is_cn_network() and 'files.pythonhosted.org' in url:
+    """国内网络下把国外 wheel 源换国内镜像（同一份文件，大小/sha256 一致）。"""
+    if not is_cn_network():
+        return url
+    if 'files.pythonhosted.org' in url:
         return url.replace('https://files.pythonhosted.org',
                            'https://pypi.tuna.tsinghua.edu.cn')
+    if 'pytorch.org/whl' in url:
+        return (url.replace('download-r2.pytorch.org/whl',
+                            'mirrors.aliyun.com/pytorch-wheels')
+                   .replace('download.pytorch.org/whl',
+                            'mirrors.aliyun.com/pytorch-wheels'))
     return url
+
+
+def _download_chunk(url: str, start: int, end: int, seg: Path,
+                    counter: dict, lock: threading.Lock, errors: list,
+                    opener=None) -> None:
+    """下载 [start, end] 字节区间到 seg，断点续传；失败重试。"""
+    import urllib.request
+    open_fn = opener.open if opener is not None else urllib.request.urlopen
+    want = end - start + 1
+    last_exc: Exception = RuntimeError('未知错误')
+    for attempt in range(CHUNK_RETRIES):
+        have = seg.stat().st_size if seg.is_file() else 0
+        if have >= want:
+            return
+        request = urllib.request.Request(url, headers={'User-Agent': 'Video2Motion-setup'})
+        request.add_header('Range', f'bytes={start + have}-{end}')
+        try:
+            with open_fn(request, timeout=CHUNK_TIMEOUT) as response:
+                if response.status != 206:
+                    raise RuntimeError(f'服务器未接受 Range（HTTP {response.status}）')
+                with seg.open('ab' if have else 'wb') as out:
+                    while True:
+                        chunk = response.read(64 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        with lock:
+                            counter['done'] += len(chunk)
+            if seg.stat().st_size >= want:
+                return
+            last_exc = RuntimeError('连接提前断开，分块未下满')
+        except Exception as exc:            # noqa: BLE001 - 网络错误统一收集
+            last_exc = exc
+        time.sleep(1)
+    with lock:
+        errors.append(f'{seg.name}: 重试{CHUNK_RETRIES}次仍失败（{last_exc}）')
+
+
+def download_wheel_parallel(url: str, dest: Path, sha256: str, expected: int,
+                            opener=None) -> None:
+    """多路并行下载 wheel，断点续传；合并后校验 sha256，失败抛 SystemExit。"""
+    part = dest.with_suffix(dest.suffix + '.part')
+    step = (expected + DOWNLOAD_CHUNKS - 1) // DOWNLOAD_CHUNKS
+    segments = []
+    for i in range(DOWNLOAD_CHUNKS):
+        start = i * step
+        end = min(start + step - 1, expected - 1)
+        if start > end:
+            break
+        segments.append((start, end))
+
+    counter = {'done': 0}
+    lock = threading.Lock()
+    errors: list = []
+    threads = []
+    for i, (start, end) in enumerate(segments):
+        seg = part.with_suffix(part.suffix + f'.{i}')
+        have = seg.stat().st_size if seg.is_file() else 0
+        if have > end - start + 1:            # 损坏的分块从头下
+            seg.unlink()
+            have = 0
+        counter['done'] += have
+        threads.append(threading.Thread(
+            target=_download_chunk,
+            args=(url, start, end, seg, counter, lock, errors, opener),
+            daemon=True))
+
+    t0 = time.monotonic()
+    last_t, last_done = t0, counter['done']
+    speed_t, speed_done, display_speed = t0, counter['done'], 0.0
+    for t in threads:
+        t.start()
+    print(_progress_line(dest.name, counter['done'], expected, display_speed),
+          end='\r', flush=True)
+    while any(t.is_alive() for t in threads):
+        time.sleep(0.2)
+        now = time.monotonic()
+        done = counter['done']
+        if now - speed_t >= 1.0:
+            display_speed = (done - speed_done) / (now - speed_t) / 1024
+            speed_t, speed_done = now, done
+        print(_progress_line(dest.name, done, expected, display_speed),
+              end='\r', flush=True)
+        if now - last_t >= 5:
+            last_t, last_done = now, done
+    for t in threads:
+        t.join()
+    print(_progress_line(dest.name, counter['done'], expected, display_speed),
+          flush=True)
+
+    if errors:
+        for msg in errors[:3]:
+            say(f'[FAIL] 分块下载失败 {msg}')
+        say('[FAIL] 已下载的分块保留，重跑会接着下')
+        raise SystemExit(f'ERROR 下载失败 {dest.name}')
+
+    # 按序合并分块到 .part
+    with part.open('wb') as out:
+        for i, (start, end) in enumerate(segments):
+            seg = part.with_suffix(part.suffix + f'.{i}')
+            if not seg.is_file() or seg.stat().st_size != end - start + 1:
+                raise SystemExit(f'ERROR 分块不完整，重跑会接着下: {dest.name}')
+            with seg.open('rb') as src:
+                shutil.copyfileobj(src, out, 4 * 1024 * 1024)
+    for i in range(len(segments)):
+        part.with_suffix(part.suffix + f'.{i}').unlink(missing_ok=True)
+
+    size = part.stat().st_size
+    if size < expected:
+        raise SystemExit(f'ERROR 下载未完成（{size/1048576:.0f}/{expected/1048576:.0f} MB）: {dest.name}')
+    if sha256 and sha256_file(part) != sha256:
+        part.unlink(missing_ok=True)
+        raise SystemExit(f'ERROR sha256 不匹配: {dest.name}')
+    part.replace(dest)
 
 
 def fetch_wheel(item: dict, cache: Path) -> Path:
@@ -203,6 +331,14 @@ def fetch_wheel(item: dict, cache: Path) -> Path:
     opener = None
     if url != original:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    # 国内网络 + 大 wheel：单连接慢且易超时，改用多路并行分块下载
+    expected = item.get('bytes') or 0
+    if url != original and expected >= PARALLEL_MIN_BYTES:
+        say(f'[pkg ] {item["filename"][:24]:<24} 国内镜像 {DOWNLOAD_CHUNKS} 路并行下载')
+        download_wheel_parallel(url, dest, item['sha256'], expected, opener)
+        return dest
+
     open_fn = opener.open if opener is not None else urllib.request.urlopen
 
     part = dest.with_suffix(dest.suffix + '.part')
@@ -265,8 +401,12 @@ def build(group: dict, root: Path, force: bool) -> Path:
     if is_cn_network():
         say('[pkg ] 国内网络：PyPI wheel 走清华镜像（直连）')
     requirements = []
+    torch_wheels = []
     for item in group['packages']:
-        fetch_wheel(item, cache)
+        wheel = fetch_wheel(item, cache)
+        if item['name'] == 'torch':
+            torch_wheels.append(wheel)
+            continue
         requirements.append(f'{item["name"]}=={item["version"]}')
     req = TOOLS / f'requirements-{group["key"]}.txt'
     req.write_text('\n'.join(requirements) + '\n', encoding='utf-8')
@@ -289,8 +429,7 @@ def build(group: dict, root: Path, force: bool) -> Path:
            '--no-index', '--find-links', str(cache), '--no-deps',
            '--break-system-packages', '--no-build-isolation', '-r', str(req)]
 
-    # Windows 上 uv 写缓存偶发 "拒绝访问"（杀软/索引服务占用或上次中断残留的
-    # .tmp* 目录导致 rename 冲突）。清理临时目录后重试一次通常即可恢复。
+    # 清理临时目录 + 重试仅作为其他包偶发失败的兜底；torch 不走 uv，见下方。
     def clean_uv_tmp() -> None:
         tmp_root = TOOLS / 'uvcache'
         for p in tmp_root.glob('.tmp*'):
@@ -307,6 +446,15 @@ def build(group: dict, root: Path, force: bool) -> Path:
             clean_uv_tmp()
     if res.returncode != 0:
         raise SystemExit(f'ERROR uv pip install 失败（退出码 {res.returncode}）')
+
+    # torch 的 wheel 有 3GB：uv 把它收进 archive-v0 时的 rename 在 Windows 上
+    # 会被杀软锁住报 os error 5（--no-cache 也照写 archive-v0，绕不开）。
+    # 这里对已通过 sha256 校验的 wheel 直接解压，完全跳过 uv 的缓存 rename。
+    site = target / 'Lib' / 'site-packages'
+    for wheel in torch_wheels:
+        say(f'[pip ] 直接解压 {wheel.name} ...')
+        with zipfile.ZipFile(wheel) as z:
+            z.extractall(site)
     return target
 
 

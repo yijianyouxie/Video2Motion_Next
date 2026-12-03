@@ -703,6 +703,36 @@ def runtime_ready() -> bool:
                for rel in ('python.exe', '.build-complete'))
 
 
+def final_summary() -> None:
+    """收尾汇总：把"还差什么、去哪找"集中显示一次，避免被前面的日志淹没。"""
+    models = VIDEO2MOTION / 'models'
+    missing = [rel for rel, _, _ in MANUAL if not (models / rel).exists()]
+
+    say('')
+    say('=' * 66)
+    say('搭建汇总')
+    say('=' * 66)
+    if missing:
+        say(f'还差 {len(missing)} 个需手动下载的受限文件（脚本不代下）：')
+        for rel, size, page in MANUAL:
+            if rel in missing:
+                say(f'  - video2motion/models/{rel}   ({size})')
+                say(f'      下载页: {page}')
+        say('  逐个挑选方法见 README.md →「setup.bat 跑完后：手动补 5 个文件」')
+    else:
+        say('[ OK ] 5 个受限文件已全部就位')
+
+    say('')
+    say('软件路径配置（config.py，首次运行已自动生成）：')
+    say('  BLENDER_EXE : 3D 预览（默认模型）需要，填 blender.exe 绝对路径')
+    say('  MAX_EXE     : BIP 导出 / 男/女预览需要，填 3dsmax.exe 绝对路径')
+    say('  留空会自动探测常见安装位置；填写方法见 README.md →「setup.bat 跑完后：手动补 5 个文件」')
+
+    say('')
+    say('下一步：双击 Start.bat 启动；完整步骤见 README.md →「快速开始」')
+    say('=' * 66)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Video2Motion 一键搭建')
     ap.add_argument('--venv-only', action='store_true', help='只建 .venv 并装依赖')
@@ -724,7 +754,9 @@ def main() -> int:
     if args.download:
         return 0 if download_weights() else 1
     if args.check:
-        return 0 if check_install() else 1
+        ok = check_install()
+        final_summary()
+        return 0 if ok else 1
 
     say('')
     say('== [1/4] 网页环境：.venv + flask / numpy / av / torch ==')
@@ -753,13 +785,14 @@ def main() -> int:
     download_weights()
 
     say('')
-    if not check_install():
+    ok = check_install()
+    final_summary()
+    if not ok:
         say('')
         say('[WARN] 自检未全部通过，服务可能无法生成动作。')
         return 1
     say('')
     say('搭建完成。下一步：双击 Start.bat（或运行 .venv\\Scripts\\python.exe app.py）')
-    say('提示：BIP 导出需要 3ds Max，3D 预览需要 Blender，两者都要在 config.py 里填对路径。')
     return 0
 
 
