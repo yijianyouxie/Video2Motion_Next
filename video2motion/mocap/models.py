@@ -270,6 +270,36 @@ def ready(model: Model) -> bool:
     return valid
 
 
+def register_manual_files(emit=None) -> list[str]:
+    """登记用户手动放到位的模型：校验 sha256 后补写 receipt。
+
+    手动下载的模型（需登录/许可）无法由程序下载，用户只能把文件放到
+    Model Manager 指定的位置。放在正确位置但缺 receipt 时 ready() 会判失败，
+    而用户未必有 Model Manager 可用（例如只用 Web UI）。启动时调用本函数，
+    对"文件在、哈希对、但 receipt 缺失/失效"的模型自动生成 receipt。
+
+    只对未就绪且文件确实存在的模型计算哈希，不影响正常启动速度。
+    """
+    import json
+    registered: list[str] = []
+    for model in MODELS_LIST:
+        if ready(model) or not model.expected_sha256:
+            continue
+        path = model.path
+        if not path.is_file() or path.stat().st_size < model.minimum_bytes:
+            continue
+        if sha256(path) != model.expected_sha256:
+            continue                       # 文件不对，交给 Model Manager 报错
+        stat = path.stat()
+        atomic_json(path.with_suffix(path.suffix + ".receipt.json"), dict(
+            source=str(path), sha256=model.expected_sha256,
+            stat=[stat.st_size, stat.st_mtime_ns], manual_import=True))
+        registered.append(model.name)
+        if emit:
+            emit(f'[models] 已登记手动放置的模型: {model.name}')
+    return registered
+
+
 def missing(stage: str,tool=None) -> list[Model]:
     if tool=='flowhmr' and stage in ('correct','export','rig','mesh'):stage='flow_export'
     return [BY_KEY[key] for key in STAGE_REQUIREMENTS.get(stage, ()) if not ready(BY_KEY[key])]
