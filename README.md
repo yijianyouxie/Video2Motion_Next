@@ -114,6 +114,21 @@ Start.bat
 每个权重旁边会有 `*.receipt.json`（记录大小与 mtime）。`--download` 会自动写这份回执；
 手工拷进来的必须保留文件时间戳（用 `robocopy /DCOPY:DAT`），否则会被判定为文件损坏。
 
+#### 配置 Blender / 3ds Max 可执行文件路径
+
+同一份 `config.py`（首次运行自动生成，不入库）里还要填两个软件路径：
+
+| 配置项 | 用途 | 示例 |
+|---|---|---|
+| `BLENDER_EXE` | 3D 预览（默认模型）把 SMPL 导出为 GLB | `r'C:\Program Files\Blender Foundation\Blender 2.90\blender.exe'` |
+| `MAX_EXE` | BIP 导出，以及「预览模型=男/女」时的角色 GLB | `r'C:\Program Files\Autodesk\3ds Max 2016\3dsmax.exe'` |
+
+留空时 `app.py` 会自动探测常见安装位置；探测不到会在启动时打印提示，说明哪个功能会受影响。
+改完保存、重启 `Start.bat` 生效。只导出 BIP、不看网页 3D 预览时可以不装 Blender。
+
+`setup.bat` / `setup.bat --check` 跑完会在控制台打印一份**搭建汇总**，列出还缺哪些手动文件和
+对应的下载页，以及上面的路径配置提示。
+
 ## 安装要准备哪些东西
 
 `video2motion/` 是推理链的落脚点，其中只有代码随仓库分发：
