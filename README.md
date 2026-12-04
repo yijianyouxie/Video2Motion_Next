@@ -22,7 +22,7 @@
 
 ### 主界面
 
-![Video2Motion 主界面：左侧上传视频，右侧 3D 动作预览，下方参数配置](docs/showcase/assets/screens/01_home.png)
+![Video2Motion 主界面：左侧上传视频，右侧 3D 动作预览，下方参数配置](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/01_home.png)
 
 打开页面即加载示例：左侧是原始人体动作视频，右侧是重建后的 3D 人体动作，左右时间轴实时同步。
 右上角显示管线版本，点击「下载 BIP 动作文件」即可得到可直接导入 3ds Max 的 `.bip`。
@@ -31,28 +31,28 @@
 
 | 示例 | 视频 → 3D 动作同步效果 | 动作文件 |
 |---|---|---|
-| 去年夏天（静态机位） | ![示例一：原视频与 3D 动作同步播放](docs/showcase/assets/gif/demo1.gif) | [last_year_summer_30.bip](static/demo/last_year_summer_30.bip) |
-| 男子舞蹈 | ![示例二：男子舞蹈动作重建](docs/showcase/assets/gif/demo2.gif) | [man_dance_30.bip](static/demo/man_dance_30.bip) |
-| 女子舞蹈 | ![示例三：女子舞蹈动作重建](docs/showcase/assets/gif/demo3.gif) | [women_dance_30.bip](static/demo/women_dance_30.bip) |
+| 去年夏天（静态机位） | ![示例一：原视频与 3D 动作同步播放](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/demo1.gif) | [last_year_summer_30.bip](static/demo/last_year_summer_30.bip) |
+| 男子舞蹈 | ![示例二：男子舞蹈动作重建](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/demo2.gif) | [man_dance_30.bip](static/demo/man_dance_30.bip) |
+| 女子舞蹈 | ![示例三：女子舞蹈动作重建](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/demo3.gif) | [women_dance_30.bip](static/demo/women_dance_30.bip) |
 
 ### 3D 视角旋转
 
-![鼠标拖拽自由旋转 3D 人体动作预览](docs/showcase/assets/gif/view_rotate.gif)
+![鼠标拖拽自由旋转 3D 人体动作预览](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/view_rotate.gif)
 
 右侧预览支持正面 / 背面 / 左侧 / 右侧 / 顶视一键切换，也可以按住鼠标左键自由旋转、滚轮缩放，
 配合逐帧播放检查脚底接触、关节朝向等细节。
 
-![3D 视角切换按钮](docs/showcase/assets/screens/06_views.png)
+![3D 视角切换按钮](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/06_views.png)
 
 ### 功能演示视频
 
 https://github.com/user-attachments/assets/358b8ec5-8dcb-4496-a53b-2cc8d4a17728
 
-[下载视频源文件](docs/showcase/assets/video/showcase_demo.mp4)
+[下载视频源文件](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/showcase_demo.mp4)
 
 ### 完整界面与参数说明
 
-![参数配置区：相机、动作修正、预览模型、肘朝向](docs/showcase/assets/screens/09_params.png)
+![参数配置区：相机、动作修正、预览模型、肘朝向](https://github.com/yijianyouxie/Video2Motion_Next/releases/download/showcase-assets-v1/09_params.png)
 
 各参数的含义和推荐设置见下方 [界面参数](#界面参数) 一节。
 
